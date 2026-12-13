@@ -3,7 +3,7 @@
 <div id="brand"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#079884"/><path d="M6 15Q10 10 18 14T30 12M6 20Q10 15 18 19T30 17M6 25Q10 20 18 24T30 22" stroke="white" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>FlowLab</div>
 <button id="project" class="title"></button><span id="state"></span>
 <div class="tools"><button id="undo" title="撤销 Ctrl Z"></button><button id="redo" title="重做 Ctrl Shift Z"></button></div>
-<div class="push"></div><button id="agent" class="ai"></button><button id="import"></button><button id="export"></button><button id="save" class="green"></button><button id="help" title="帮助"></button>
+<div class="push"></div><button id="agent" class="ai" title="模板与外部 Agent" aria-label="模板与外部 Agent"></button><button id="import"></button><button id="export"></button><button id="save" class="green"></button><button id="help" title="帮助"></button>
 </header>
 <main><aside id="left">
 <div class="head">场景对象<button id="add" title="添加模型"></button></div>
@@ -29,5 +29,5 @@
 <footer><div id="status"><i></i><span>初始化</span></div><div id="stats"></div><span id="grid"></span></footer>
 <div id="menu" hidden></div>
 <input type="file" id="file" accept=".json,.stl,.obj,.glb" hidden>
-<dialog id="dialog"><form id="dialogForm"><div class="head"><span id="dialogTitle"></span><button type="button" id="close" title="关闭"></button></div><article id="dialogBody"></article><div id="err"></div><div class="foot"><button type="button" id="cancel">取消</button><button class="green" id="confirm">确定</button></div></form></dialog>
+<dialog id="dialog"><form id="dialogForm"><div class="head"><span id="dialogTitle"></span><button type="button" id="close" title="关闭"></button></div><article id="dialogBody"></article><div id="err" role="alert"></div><div class="foot"><button type="button" id="cancel">取消</button><button class="green" id="confirm">确定</button></div></form></dialog>
 <script>/*script*/</script></body></html>

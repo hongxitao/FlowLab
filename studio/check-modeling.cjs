@@ -1,0 +1,56 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {readFileSync}=require('node:fs')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--no-sandbox']})
+ try{
+   const page=await b.newPage({viewport:{width:1280,height:810}})
+   const errors=[]
+   page.on('pageerror',e=>errors.push(e.message))
+   page.setDefaultTimeout(8000)
+   const open=()=>page.click('#agent')
+   const scene=()=>page.evaluate(()=>FlowLab.getScene())
+   await page.goto('http://127.0.0.1:3000/')
+   for(const preset of ['tank','bare','rear','mytank','no3']){
+     await open()
+     await page.selectOption('#preset',preset)
+     if(preset==='tank'){
+       assert.equal(await page.locator('textarea:visible').count(),0)
+       await page.fill('#presetFields [name=flow]','750')
+       if(process.env.SHOTS)await page.locator('dialog').screenshot({path:'/tmp/model-ui.png'})
+     }
+     await page.click('#confirm')
+     assert.equal(await page.locator('dialog').isVisible(),false,preset+' '+await page.innerText('#err'))
+     const s=await scene()
+     if(preset==='tank')assert.equal(s.objects.find(o=>o.type==='inlet').flow,750)
+     if(preset==='bare')assert.equal(s.objects.filter(o=>o.type!=='probe').length,2)
+     if(preset==='rear')assert.equal(s.measurements.length,7)
+     if(preset==='mytank')assert.equal(s.objects.find(o=>o.spray).spray.holes,12)
+     if(preset==='no3')assert.equal(s.settings.frequency,2)
+   }
+   await open()
+   await page.click('#externalMode')
+   assert.equal(await page.locator('#sync').count(),1)
+   assert.equal(await page.isVisible('#confirm'),false)
+   if(process.env.SHOTS)await page.locator('dialog').screenshot({path:'/tmp/model-external.png'})
+   const dl=page.waitForEvent('download')
+   await page.click('#brief')
+   const brief=readFileSync(await (await dl).path(),'utf8')
+   assert.ok(brief.includes((await scene()).name)&&brief.includes('接口说明'))
+   await page.click('#jsonMode')
+   await page.fill('#payload','帮我搭一个有两台泵的鱼缸')
+   await page.click('#confirm')
+   assert.match(await page.innerText('#err'),/请粘贴 JSON/)
+   assert.equal((await scene()).settings.frequency,2)
+   await page.setViewportSize({width:375,height:740})
+   for(const mode of ['local','external','json']){
+     await page.click('#'+mode+'Mode')
+     assert.ok(await page.locator('article').evaluate(el=>el.scrollWidth<=el.clientWidth))
+   }
+   await page.fill('#payload',JSON.stringify({ops:[{op:'set',id:(await scene()).objects[0].id,patch:{name:'自定义测点'}}]}))
+   await page.click('#confirm')
+   assert.equal((await scene()).objects[0].name,'自定义测点')
+   assert.deepEqual(errors,[])
+   console.log('Local templates, external handoff, JSON, mobile passed.')
+ }finally{await b.close()}
+})()

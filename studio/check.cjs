@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const wait=()=>p.waitForFunction(()=>FlowLab.report()?.time>0)
  await wait()
  await p.evaluate(()=>FlowLab.pause())
- await click('#agent');await click('#example');await click('#confirm')
+ await click('#agent');await click('#jsonMode');await click('#example');await click('#confirm')
  await p.waitForFunction(()=>FlowLab.report()?.time===4)
  console.log('Agent',await p.evaluate(()=>FlowLab.report()))
  await click('[data-pick="wall0"]')

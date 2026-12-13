@@ -80,3 +80,20 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
 .picking #viewport canvas{cursor:crosshair}.picking .anchor,.picking #speedPin~.anchor{display:none!important}
 #stage.picking #viewBar,#stage.picking #machine{display:none}
 #menu{max-height:78vh;overflow:auto}
+
+/* Modeling dialog */
+.modelModes{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:10px;background:#edf3f5}
+.modelModes button{padding:0 4px}
+.modelModes [aria-pressed=true]{color:#007462;background:white;font-weight:600;box-shadow:0 1px 4px #1537451c}
+#modeling fieldset{min-inline-size:0;margin:0;border:0;padding:6px 0 0}
+#modeling label{display:block;min-width:0;color:#31424d}
+#modeling select{display:block;width:100%;height:35px;margin-top:6px;padding:0 6px;border:1px solid #dce4e8;border-radius:6px;background:#f9fbfc}
+#presetFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;margin:16px 0}
+#modeling .modelNote{background:#eff7f5;padding:10px 12px;border-radius:7px;font-size:12px;line-height:1.65;color:#34665d}
+#externalPanel h4{color:var(--ink);font-size:14px;margin-top:18px}
+#externalPanel ol{padding-left:21px;margin:8px 0 12px;line-height:1.8}
+#modeling .row button{background:var(--mint);color:#006d5c}
+#modeling .row button:hover{background:#c5eee4}
+#modeling textarea{margin-top:14px}
+#modelStatus:not(:empty){margin-top:12px;color:var(--green)}
+@media(max-width:500px){#presetFields{grid-template-columns:repeat(2,minmax(0,1fr))}.modelModes button{font-size:12px}}

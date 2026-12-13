@@ -1,5 +1,6 @@
+import {modelingPanel,setupModeling,readPreset,parseProject} from './modeling.js'
 import {elevation} from './section.js'
-import {createElement, ChevronDown, ChevronRight, Check,CloudCheck, Undo2, Redo2, Bot, Upload, Download, Save, CircleHelp, Plus, Eye, EyeOff, Box, Boxes, Droplets, Cylinder, Cone, Circle, Mountain, Sprout, ArrowDownToLine,ArrowUpFromLine, Fan, Focus, Spline, Pentagon, MousePointer2, Move3d, Rotate3d, Scaling, Grid2x2, Maximize, Scan, Play, Pause, RotateCcw, Wind, ChartScatter, Layers, X, SlidersHorizontal, Gauge, Trash2, Copy, Waves, FileJson, Image, FileSpreadsheet, FilePlus2, FolderOpen, Fish, TestTube, Waypoints, Settings2, Unplug, Ruler, PanelsTopLeft, Component, FileBox, Clipboard, ArrowRight, Pencil, RefreshCcw, CircleDot, MoveUpRight} from 'lucide'
+import {createElement, ChevronDown, ChevronRight, Check,CloudCheck, Undo2, Redo2, Upload, Download, Save, CircleHelp, Plus, Eye, EyeOff, Box, Boxes, Droplets, Cylinder, Cone, Circle, Mountain, Sprout, ArrowDownToLine,ArrowUpFromLine, Fan, Focus, Spline, Pentagon, MousePointer2, Move3d, Rotate3d, Scaling, Grid2x2, Maximize, Scan, Play, Pause, RotateCcw, Wind, ChartScatter, Layers, X, SlidersHorizontal, Gauge, Trash2, Copy, Waves, FileJson, Image, FileSpreadsheet, FilePlus2, FolderOpen, Fish, TestTube, Waypoints, Settings2, Unplug, Ruler, PanelsTopLeft, Component, FileBox, Clipboard, ArrowRight, Pencil, RefreshCcw, CircleDot, MoveUpRight} from 'lucide'
 import {normalize,edit,types,modes,template,clone,defaults,isPort,meshType,fitDomain,apiDoc,direction} from './model.js'
 import {csv} from './sim.js'
 import {layout,fromText} from './layout.js'
@@ -15,7 +16,7 @@ function show(id,icon,label='',drop=false){
 }
 function escapeHTML(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 const icons={inlet:ArrowDownToLine,outlet:ArrowUpFromLine,pump:Fan,box:Box,cylinder:Cylinder,cone:Cone,sphere:Circle,mesh:FileBox,polygon:Pentagon,rock:Mountain,plant:Sprout,pipe:Spline,probe:Focus}
-for(let a of [['undo',Undo2],['redo',Redo2],['agent',Bot,'Agent 建模'],['import',Upload,'导入'],['export',Download,'导出'],['save',Save,'保存项目'],['help',CircleHelp],['add',Plus],['restart',RotateCcw],['close',X],['mobileLeft',Layers],['mobileRight',SlidersHorizontal]])show(...a)
+for(let a of [['undo',Undo2],['redo',Redo2],['agent',PanelsTopLeft,'模板与外部 Agent'],['import',Upload,'导入'],['export',Download,'导出'],['save',Save,'保存项目'],['help',CircleHelp],['add',Plus],['restart',RotateCcw],['close',X],['mobileLeft',Layers],['mobileRight',SlidersHorizontal]])show(...a)
 const displayModes={lines:[Wind,'流线'],particles:[ChartScatter,'粒子'],slice:[Layers,'切片'],off:[EyeOff,'仅模型']}
 const motionLabels={timeline:'关键帧运动',none:'静置',rotary:'偏心往复',x:'左右晃动',z:'前后晃动',orbit:'水平圆周'}
 let scene,selection='domain',run=true,rate=1,tab='props',display='lines',meta,report,data,worker,doneCb,errorMsg,toastId,saved=false,busy=false
@@ -507,28 +508,40 @@ function applyJson(a){
 }
 const example={template:'channel',measurements:[{id:'check',name:'通道断面',type:'flowSection',normal:[1,0,0],center:[26,10,10],width:20,height:20}],controls:[{id:'flow',label:'循环流量',unit:'L/h',min:0,max:2000,targets:[{id:'in',field:'flow'},{id:'out',field:'flow'}]}],name:'双挡板循环测试',ops:[{op:'delete',id:'wall2'},{op:'set',id:'in',patch:{flow:900,rotation:[0,-10,0]}},{op:'set',id:'out',patch:{flow:900}},{op:'add',object:{id:'sensor',type:'probe',position:[40,6,12]}}],seconds:4}
 function prompt(){
- return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。每个水域的进出水应平衡。可用 template 和 ops，或者输出完整项目。\n接口说明 '+JSON.stringify(apiDoc)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
+ return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。每个水域的进出水应平衡。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n接口说明 '+JSON.stringify(apiDoc)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
 }
 async function copy(text){
- try{await navigator.clipboard.writeText(text);$('err').textContent='已复制'}catch{$('payload').value=text;$('payload').select();$('err').textContent='已选中内容，请复制后发送给 Agent'}
+ const status=$('modelStatus'),manual=$('manualCopy')
+ try{
+   await navigator.clipboard.writeText(text)
+   manual.hidden=true
+   status.textContent='已复制到剪贴板'
+ }catch{
+   manual.hidden=false;manual.value=text;manual.select()
+   status.textContent='已选中内容，请手动复制'
+ }
+ status.scrollIntoView({block:'nearest'})
 }
 $('agent').onclick=()=>{
- dialog('Agent 建模','<h4>描述鱼缸或试管，或粘贴 Agent 指令</h4><p>本地快捷建模支持长 × 宽 × 高（cm）、水位、流量、水口位置和测点数。复杂几何可复制建模说明交给 Agent，再粘贴它返回的 JSON。</p><div class="row"><button type="button" id="copyPrompt">复制建模说明</button><button type="button" id="copyScene">复制当前项目</button><button type="button" id="sourceEdit">编辑项目 JSON</button><button type="button" id="example">JSON 示例</button><button type="button" id="quickText">鱼缸示例</button><button type="button" id="tubeText">试管示例</button></div><textarea spellcheck="false" id="payload" placeholder="例如：120×45×50 造景缸，水位 42，左上进水，右下出水，流量 2400 L/h，3 个测点"></textarea><p>中文快捷建模按固定规则套用模板，未识别的内容会沿用默认值。网页不会把数据发送给模型服务。</p><details><summary>直接连接 MCP 或命令行</summary><p>在工程目录运行 <code>node dist/agent.mjs mcp</code> 即可通过标准输入输出接入。使用 flow_publish 推送到同一服务的网页。</p><button type="button" id="sync">读取 Agent 发布的项目</button></details>','应用并建模',()=>{
-   let text=$('payload').value.trim()
-   if(!text.startsWith('{')&&!text.startsWith(String.fromCharCode(96))){
-     const a=fromText(text),s=layout(a)
-     grid(s);setScene(s,{home:true,warm:!s.machine});toast('已套用模板，请核对容器、水口与参数')
-     return
+ const body=modelingPanel(location.protocol!=='file:',scene.objects.some(o=>o.type==='mesh'))
+ dialog('模板与外部 Agent',body,'从模板新建',()=>{
+   if(mode()==='local'){
+     const s=layout(readPreset())
+     grid(s);setScene(s,{home:true,warm:!s.machine});toast('已从模板新建项目')
+   }else if(mode()==='json'){
+     const r=applyJson(parseProject($('payload').value))
+     toast('已应用 JSON，共 '+r.objects+' 个场景对象')
    }
-   const a=JSON.parse($('payload').value.trim().replace(/^```(?:json)?\s*|\s*```$/g,''))
-   const r=applyJson(a);toast('已生成 '+r.objects+' 个场景对象')
  })
- $('quickText').onclick=()=>$('payload').value='120×45×50 造景缸，水位 42，左上进水，右下出水，流量 2400 L/h，3 个测点'
- $('tubeText').onclick=()=>$('payload').value='NO3 试管 6 mL，摆幅 7°，2 Hz，摇匀 5 秒'
- $('copyPrompt').onclick=()=>copy(prompt());$('copyScene').onclick=()=>copy(JSON.stringify(scene))
+ const mode=setupModeling()
+ $('copyPrompt').onclick=()=>copy(prompt())
+ $('brief').onclick=()=>download('FlowLab-建模说明.txt',prompt(),'text/plain;charset=utf-8')
+ $('sceneFile').onclick=exportProject
+ $('codexTask').onclick=()=>copy('请阅读当前 FlowLab 工程的 SKILL.md 和 PROJECTS.md。若我附上了项目 JSON，以它为基础。请另存新的可编辑 JSON，保留原项目，不修改程序源码。用 node dist/agent.mjs validate 校验，成功后用 node dist/agent.mjs publish 发布到同目录的本机工作台。说明假设及限制。\n我的建模需求：')
+ $('copyScene').onclick=()=>copy(JSON.stringify(scene))
  $('sourceEdit').onclick=()=>{$('payload').value=JSON.stringify(scene,null,2);$('payload').focus()}
  $('example').onclick=()=>$('payload').value=JSON.stringify(example,null,2)
- $('sync').onclick=()=>sync(true)
+ if($('sync'))$('sync').onclick=()=>sync(true)
 }
 async function sync(force=false){
  if(location.protocol==='file:'){if(force)$('err').textContent='离线文件请使用 JSON 导入';return}
@@ -538,11 +551,11 @@ async function sync(force=false){
    let m=await r.json()
    if(!m.rev||(!force&&rev===m.rev)){if(force)$('err').textContent='尚无 Agent 项目';return}
    rev=m.rev
-   if(!force&&(hasEdits||$('dialog').open)){toast('有新项目，点击 Agent 建模 → 直接连接 → 读取项目');return}
+   if(!force&&(hasEdits||$('dialog').open)){toast('有新项目，请在「外部 Agent」中读取已发布项目');return}
    applyJson(m.scene);hasEdits=false;$('dialog').close();toast('已载入 Agent 项目')
  }catch(e){if(force)$('err').textContent=e.message}
 }
-$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点 Agent 建模可复制建模说明。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。每个连通水域都需配对，固定体积下按比例调整出口流量。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。没有泵曲线、管损、气泡、真实湍流或溢流求解。晃动时用小振幅自由面，常规布局使用固定液位。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
+$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。每个连通水域都需配对，固定体积下按比例调整出口流量。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。没有泵曲线、管损、气泡、真实湍流或溢流求解。晃动时用小振幅自由面，常规布局使用固定液位。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(locate)locateSpeed(null);$('menu').hidden=true;$('stage').classList.remove('expanded')}
  if($('dialog').open||e.target.closest('input,select,textarea'))return

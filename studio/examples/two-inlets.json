@@ -1,0 +1,9 @@
+{
+ "design":{"length":100,"height":45,"width":46,"level":38,"flow":1800,"diameter":5,"inlet":"left-high","outlet":"right-low","probes":3},
+ "settings":{"resolution":52},
+ "name":"双进水造景缸",
+ "ops":[
+   {"op":"set","id":"in","patch":{"flow":900,"position":[8,31,9],"rotation":[0,-12,-6]}},
+   {"op":"add","object":{"id":"in2","type":"inlet","name":"进水口 02","flow":900,"diameter":5,"position":[8,31,33],"rotation":[0,10,-12]}}
+ ]
+}

@@ -1,0 +1,97 @@
+import {meters,motionAt} from './project.js'
+import {grid,cellAt,center} from './grid.js'
+import {normalize} from './model.js'
+let mod
+export function simulation(scene){
+ const s=normalize(scene),a=s.settings,free=a.motion!=='none'
+ const {g,wet,src,jets,cells,warnings,maxSpeed,volume,actual}=grid(s)
+ const {step,nx,ny,nz,M,sy}=g,h=Math.min(...step)
+ mod??=new WebAssembly.Module(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)))
+ const f=new WebAssembly.Instance(mod,{env:{abort(){throw Error('计算中断')}}}).exports
+ const ptr=f.init(nx,ny,nz,...step,free),buf=f.memory.buffer
+ new Uint8Array(buf,ptr,M).set(wet)
+ new Float64Array(buf,f.sourcePtr(),M).set(src)
+ new Float64Array(buf,f.jetPtr(),4*M).set(jets)
+ const ptrData=f.setup()
+ if(a.coarse&&!free&&cells.length>1){
+   const start=cells.reduce((a,b)=>src[a]<src[b]?a:b)
+   f.coarseSetup(start)
+ }
+ const data=new Float32Array(f.memory.buffer,ptrData,M*3+sy)
+ const faces=new Float64Array(f.memory.buffer,f.facePtr(),3*M),{planes,zones}=meters(s,g,wet,cells,center)
+ let time=0,steps=0,peak=0
+ const probes=s.objects.filter(o=>o.type==='probe'&&!o.disabled)
+ const freq=a.frequency*2*Math.PI
+ const waveDt=.62/Math.sqrt(981/h+8*72.14/h**3)
+ const meta={g,wet,actual,volume,warnings}
+ if(free&&s.domain.shape==='custom')warnings.push('运动边界只作用于计算域顶部的液面')
+ if(maxSpeed>600)warnings.push('射流速度过高，建议增大口径或减小流量')
+ function next(limit=Infinity){
+   const dt=Math.min(free?waveDt:.04,.56*h/Math.max(.001,peak,maxSpeed),limit)
+   const t=time+.5*dt,q=t*freq
+   let ax=0,az=0,alpha=0,omega=0
+   if(a.motion==='timeline'){[ax,az,alpha,omega]=motionAt(a,t)}else if(free&&(t<a.duration||!a.duration)){
+     let G=a.amplitude*freq**2
+     if(a.motion==='rotary'){
+       const A=a.angle*Math.PI/180
+       let ramp=a.duration?Math.min(.5,a.duration/2):.5,v=a.duration?Math.min(t,a.duration-t):t
+       let k=Math.PI/ramp,b=v<ramp?.5-.5*Math.cos(k*v):1,db=v<ramp?.5*k*Math.sin(k*v)*(a.duration&&t>a.duration*.5?-1:1):0,ddb=v<ramp?.5*k*k*Math.cos(k*v):0
+       omega=A*(db*Math.sin(q)+b*freq*Math.cos(q));alpha=A*((ddb-b*freq**2)*Math.sin(q)+2*db*freq*Math.cos(q))
+     }else{
+       ax=a.motion==='z'?0:G*Math.sin(q);az=a.motion==='x'?0:G*(a.motion==='z'?Math.sin(q):Math.cos(q))
+     }
+   }
+   peak=f.step(dt,ax,az,alpha,omega,a.radius,steps===0?Math.min(500,Math.max(100,4*nx)):free?18:12)
+   if(!Number.isFinite(peak)||peak>5000||dt<1e-10)throw Error('超出稳定计算范围，请减小流量或运动强度')
+   steps++;time+=dt;return dt
+ }
+ function result(){
+   const div=f.read()
+   let sum=0,slow=0,max=-1,min=Infinity,minId,maxId,lo=0,hi=0
+   for(const i of cells){
+     const j=i*3,speed=Math.sqrt(data[j]**2+data[j+1]**2+data[j+2]**2)
+     if(speed>max){max=speed;maxId=i}if(speed<min){min=speed;minId=i}sum+=speed;if(speed<1)slow++
+   }
+   for(let k=0;k<sy;k++){lo=Math.min(lo,data[M*3+k]);hi=Math.max(hi,data[M*3+k])}
+   if(!Number.isFinite(sum)||hi>g.level*.45||lo<-g.level*.45)throw Error('超过小幅液面模型的适用范围')
+   const probeValues=probes.map(o=>{
+     const i=cellAt(g,o.position)
+     return {id:o.id,velocity:wet[i]?Array.from(data.subarray(3*i,3*i+3)):null}
+   })
+   const sample=i=>({position:center(g,i),velocity:Array.from(data.subarray(3*i,3*i+3)),speedCms:Math.hypot(...data.subarray(3*i,3*i+3))})
+   const extrema={min:sample(minId),max:sample(maxId)}
+   const regions=zones.map(({id,name,ids})=>{
+     let min=Infinity,max=0,total=0
+     for(const i of ids){
+       const j=i*3,v=Math.hypot(data[j],data[j+1],data[j+2])
+       min=Math.min(min,v);max=Math.max(max,v);total+=v
+     }
+     return {id,name,count:ids.length,minCms:ids.length?min:null,maxCms:ids.length?max:null,meanCms:ids.length?total/ids.length:null}
+   })
+   const sections=planes.map(({id,name,center,faces:ids,area,sign})=>{
+     let net=0,reverse=0
+     for(const i of ids){const v=faces[i]*sign;net+=v;reverse+=Math.max(0,-v)}
+     return {id,name,center,meanNormalCms:ids.length?net/ids.length:null,areaCm2:area*ids.length,netLh:net*area*3.6,reverseLh:reverse*area*3.6}
+   })
+   return {time,steps,extrema,minCms:min,sections,regions,volumeL:volume,grid:[nx,ny,nz],fluidCells:cells.length,maxCms:max,meanCms:sum/cells.length,slowPct:100*slow/cells.length,divRms:div,levelSpanMm:10*(hi-lo),ports:actual,probes:probeValues,warnings:[...warnings,...(hi+g.level>g.h?['预测液面超过容器顶部，未模拟溢流']:[])]}
+ }
+ return {get time(){return time},next,meta,data,result}
+}
+export function csv(g,wet,data){
+ const rows=['x_cm,y_cm,z_cm,vx_cm_s,vy_cm_s,vz_cm_s,speed_cm_s']
+ for(let i=0;i<wet.length;i++)if(wet[i]){
+   const v=data.subarray(3*i,3*i+3)
+   rows.push([...center(g,i),...v,Math.hypot(...v)].map(x=>x.toFixed(6)).join(','))
+ }
+ return rows.join('\n')
+}
+export function run(s,seconds){
+ if(!(Number.isFinite(seconds)&&seconds>=0&&seconds<=180))throw Error('仿真时长应为 0 到 180 秒')
+ const sim=simulation(s)
+ let i=0
+ while(sim.time<seconds-1e-9){
+   sim.next(seconds-sim.time)
+   if(++i>80000)throw Error('超出 80000 步，请降低精度或缩短时长')
+ }
+ return {report:sim.result(),...sim.meta,data:sim.data}
+}

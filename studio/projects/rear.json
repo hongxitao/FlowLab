@@ -1,0 +1,530 @@
+{
+  "name": "三仓背滤缸 · 60 × 40 × 40",
+  "domain": {
+    "shape": "box",
+    "size": [
+      60,
+      40,
+      40
+    ],
+    "level": 36
+  },
+  "settings": {
+    "resolution": 60,
+    "motion": "none",
+    "frequency": 1,
+    "angle": 7,
+    "radius": 5.5,
+    "amplitude": 1,
+    "duration": 5,
+    "coarse": true
+  },
+  "objects": [
+    {
+      "type": "box",
+      "position": [
+        1,
+        20,
+        15.5
+      ],
+      "size": [
+        2,
+        40,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "wallLeft",
+      "name": "进水窗左框",
+      "color": "#416679",
+      "style": "divider",
+      "opacity": 0.23
+    },
+    {
+      "type": "box",
+      "position": [
+        8,
+        16,
+        15.5
+      ],
+      "size": [
+        12,
+        32,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "sill",
+      "name": "进水窗下沿",
+      "color": "#416679",
+      "style": "divider",
+      "opacity": 0.23
+    },
+    {
+      "type": "box",
+      "position": [
+        37,
+        20,
+        15.5
+      ],
+      "size": [
+        46,
+        40,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "wallMain",
+      "name": "主缸隔板",
+      "color": "#416679",
+      "style": "divider",
+      "opacity": 0.23
+    },
+    {
+      "type": "box",
+      "position": [
+        16.5,
+        22,
+        7.5
+      ],
+      "size": [
+        1,
+        36,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "under0",
+      "name": "下通板 1",
+      "color": "#15567d",
+      "style": "under",
+      "opacity": 0.75,
+      "profile": true
+    },
+    {
+      "type": "box",
+      "position": [
+        21.5,
+        16,
+        7.5
+      ],
+      "size": [
+        1,
+        32,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "over0",
+      "name": "上翻板 1",
+      "color": "#009585",
+      "style": "over",
+      "opacity": 0.75,
+      "profile": true
+    },
+    {
+      "type": "box",
+      "position": [
+        39.5,
+        22,
+        7.5
+      ],
+      "size": [
+        1,
+        36,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "under1",
+      "name": "下通板 2",
+      "color": "#15567d",
+      "style": "under",
+      "opacity": 0.75,
+      "profile": true
+    },
+    {
+      "type": "box",
+      "position": [
+        44.5,
+        16,
+        7.5
+      ],
+      "size": [
+        1,
+        32,
+        15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "over1",
+      "name": "上翻板 2",
+      "color": "#009585",
+      "style": "over",
+      "opacity": 0.75,
+      "profile": true
+    },
+    {
+      "type": "inlet",
+      "position": [
+        53,
+        32,
+        19
+      ],
+      "size": [
+        9,
+        9,
+        9
+      ],
+      "rotation": [
+        0,
+        -138,
+        -12
+      ],
+      "role": "reference",
+      "diameter": 3.6,
+      "flow": 600,
+      "id": "return",
+      "name": "主缸回水",
+      "style": "return",
+      "connectTo": "pickup"
+    },
+    {
+      "type": "outlet",
+      "position": [
+        52,
+        5,
+        7.5
+      ],
+      "size": [
+        9,
+        9,
+        9
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "role": "reference",
+      "diameter": 5,
+      "flow": 600,
+      "id": "pickup",
+      "name": "泵仓吸水",
+      "style": "pickup"
+    }
+  ],
+  "version": 1,
+  "ui": {
+    "title": "背滤设计",
+    "seconds": 8,
+    "hint": "背滤净深 15 cm。蓝板下通，绿板上翻。固定液位，不计滤材阻力。",
+    "camera": [
+      0.5,
+      0.72,
+      1
+    ],
+    "storage": "flowlab-rear",
+    "referenceFlow": "return",
+    "streamlineSeed": "sill",
+    "portSeeds": 12,
+    "profile": {
+      "name": "背滤剖面",
+      "z": [
+        0,
+        15
+      ],
+      "note": "蓝色板下通    ·    绿色板上翻",
+      "labels": [
+        {
+          "x": 8,
+          "text": "01  进水仓"
+        },
+        {
+          "x": 19,
+          "text": "上升"
+        },
+        {
+          "x": 30.5,
+          "text": "02  中仓"
+        },
+        {
+          "x": 42,
+          "text": "上升"
+        },
+        {
+          "x": 52.5,
+          "text": "03  泵仓"
+        },
+        {
+          "x": 8,
+          "y": 34,
+          "text": "主缸进水"
+        },
+        {
+          "x": 52,
+          "y": 5,
+          "text": "回水泵",
+          "color": "#df722a"
+        }
+      ]
+    }
+  },
+  "controls": [
+    {
+      "id": "flow",
+      "label": "回水流量",
+      "unit": "L/h",
+      "targets": [
+        {
+          "id": "return",
+          "field": "flow",
+          "scale": 1,
+          "offset": 0
+        },
+        {
+          "id": "pickup",
+          "field": "flow",
+          "scale": 1,
+          "offset": 0
+        }
+      ],
+      "min": 0,
+      "max": 20000
+    },
+    {
+      "id": "gap",
+      "label": "两组底缝",
+      "unit": "cm",
+      "targets": [
+        {
+          "id": "under0",
+          "field": "size.1",
+          "scale": -1,
+          "offset": 40
+        },
+        {
+          "id": "under0",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 20
+        },
+        {
+          "id": "under1",
+          "field": "size.1",
+          "scale": -1,
+          "offset": 40
+        },
+        {
+          "id": "under1",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 20
+        }
+      ],
+      "min": 1,
+      "max": 39
+    },
+    {
+      "id": "crest",
+      "label": "上翻板高",
+      "unit": "cm",
+      "targets": [
+        {
+          "id": "over0",
+          "field": "size.1",
+          "scale": 1,
+          "offset": 0
+        },
+        {
+          "id": "over0",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 0
+        },
+        {
+          "id": "over1",
+          "field": "size.1",
+          "scale": 1,
+          "offset": 0
+        },
+        {
+          "id": "over1",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 0
+        }
+      ],
+      "min": 1,
+      "max": 39
+    },
+    {
+      "id": "angle",
+      "label": "回水仰角",
+      "unit": "°",
+      "targets": [
+        {
+          "id": "return",
+          "field": "rotation.2",
+          "scale": 1,
+          "offset": 0
+        }
+      ],
+      "min": -90,
+      "max": 90
+    }
+  ],
+  "measurements": [
+    {
+      "id": "entry",
+      "type": "flowSection",
+      "name": "主缸入滤",
+      "center": [
+        30,
+        20,
+        15
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "width": 60,
+      "height": 40
+    },
+    {
+      "id": "meter-under0",
+      "type": "flowSection",
+      "name": "底缝 1",
+      "center": [
+        16.5,
+        20,
+        7.5
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "width": 15,
+      "height": 40,
+      "track": "under0"
+    },
+    {
+      "id": "rise0",
+      "type": "flowSection",
+      "name": "上升道 1",
+      "center": [
+        19,
+        18,
+        7.5
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "width": 4,
+      "height": 15
+    },
+    {
+      "id": "meter-over0",
+      "type": "flowSection",
+      "name": "板顶 1",
+      "center": [
+        21.5,
+        20,
+        7.5
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "width": 15,
+      "height": 40,
+      "track": "over0"
+    },
+    {
+      "id": "meter-under1",
+      "type": "flowSection",
+      "name": "底缝 2",
+      "center": [
+        39.5,
+        20,
+        7.5
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "width": 15,
+      "height": 40,
+      "track": "under1"
+    },
+    {
+      "id": "rise1",
+      "type": "flowSection",
+      "name": "上升道 2",
+      "center": [
+        42,
+        18,
+        7.5
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "width": 4,
+      "height": 15
+    },
+    {
+      "id": "meter-over1",
+      "type": "flowSection",
+      "name": "板顶 2",
+      "center": [
+        44.5,
+        20,
+        7.5
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "width": 15,
+      "height": 40,
+      "track": "over1"
+    }
+  ]
+}

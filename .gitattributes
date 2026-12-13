@@ -1,0 +1,7 @@
+* text=auto
+*.cmd text eol=crlf
+*.wasm binary
+*.png binary
+dist/*.html linguist-generated=true
+dist/*.mjs linguist-generated=true
+studio/machine.json linguist-generated=true

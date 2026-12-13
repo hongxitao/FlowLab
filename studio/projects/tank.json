@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "name": "自然造景缸",
+  "domain": {
+    "shape": "box",
+    "size": [
+      90,
+      45,
+      45
+    ],
+    "level": 39
+  },
+  "settings": {
+    "resolution": 42,
+    "motion": "none",
+    "frequency": 1,
+    "angle": 7,
+    "radius": 5.5,
+    "amplitude": 1,
+    "duration": 5
+  },
+  "objects": [
+    {
+      "type": "inlet",
+      "position": [
+        8,
+        32,
+        17
+      ],
+      "size": [
+        9.75,
+        9.75,
+        9.75
+      ],
+      "rotation": [
+        0,
+        -6,
+        -5
+      ],
+      "role": "reference",
+      "diameter": 4.6,
+      "flow": 1800,
+      "id": "in",
+      "name": "进水口 01"
+    },
+    {
+      "type": "outlet",
+      "position": [
+        82,
+        13,
+        25
+      ],
+      "size": [
+        9.75,
+        9.75,
+        9.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "diameter": 4.6,
+      "flow": 1800,
+      "id": "out",
+      "name": "出水口 01"
+    },
+    {
+      "type": "box",
+      "position": [
+        45,
+        1.2,
+        22.5
+      ],
+      "size": [
+        89.8,
+        2.4,
+        44.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "solid",
+      "id": "sand",
+      "name": "底砂",
+      "color": "#ccb795"
+    },
+    {
+      "type": "rock",
+      "position": [
+        25,
+        10,
+        22
+      ],
+      "size": [
+        19,
+        18,
+        16
+      ],
+      "rotation": [
+        0,
+        24,
+        -12
+      ],
+      "role": "solid",
+      "id": "stone0",
+      "name": "造景石 01"
+    },
+    {
+      "type": "rock",
+      "position": [
+        39,
+        13,
+        17
+      ],
+      "size": [
+        21,
+        24,
+        18
+      ],
+      "rotation": [
+        0,
+        -15,
+        10
+      ],
+      "role": "solid",
+      "id": "stone1",
+      "name": "造景石 02"
+    },
+    {
+      "type": "rock",
+      "position": [
+        52,
+        8,
+        23
+      ],
+      "size": [
+        18,
+        14,
+        14
+      ],
+      "rotation": [
+        0,
+        -22,
+        -12
+      ],
+      "role": "solid",
+      "id": "stone2",
+      "name": "造景石 03"
+    },
+    {
+      "type": "rock",
+      "position": [
+        33,
+        6,
+        31
+      ],
+      "size": [
+        13,
+        9,
+        10
+      ],
+      "rotation": [
+        0,
+        32,
+        10
+      ],
+      "role": "solid",
+      "id": "stone3",
+      "name": "造景石 04"
+    },
+    {
+      "type": "rock",
+      "position": [
+        66,
+        7,
+        13
+      ],
+      "size": [
+        15,
+        11,
+        13
+      ],
+      "rotation": [
+        0,
+        -10,
+        -12
+      ],
+      "role": "solid",
+      "id": "stone4",
+      "name": "造景石 05"
+    },
+    {
+      "type": "rock",
+      "position": [
+        59,
+        5,
+        30
+      ],
+      "size": [
+        11,
+        6,
+        8
+      ],
+      "rotation": [
+        0,
+        12,
+        10
+      ],
+      "role": "solid",
+      "id": "stone5",
+      "name": "造景石 06"
+    },
+    {
+      "type": "plant",
+      "position": [
+        11,
+        2.3,
+        11
+      ],
+      "size": [
+        8.96,
+        14,
+        8.96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass0",
+      "name": "水草 1"
+    },
+    {
+      "type": "plant",
+      "position": [
+        16,
+        2.3,
+        26
+      ],
+      "size": [
+        7.68,
+        12,
+        7.68
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass1",
+      "name": "水草 2"
+    },
+    {
+      "type": "plant",
+      "position": [
+        20,
+        2.3,
+        30
+      ],
+      "size": [
+        5.76,
+        9,
+        5.76
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass2",
+      "name": "水草 3"
+    },
+    {
+      "type": "plant",
+      "position": [
+        30,
+        2.3,
+        10
+      ],
+      "size": [
+        12.16,
+        19,
+        12.16
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass3",
+      "name": "水草 4"
+    },
+    {
+      "type": "plant",
+      "position": [
+        45,
+        2.3,
+        10
+      ],
+      "size": [
+        8.32,
+        13,
+        8.32
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass4",
+      "name": "水草 5"
+    },
+    {
+      "type": "plant",
+      "position": [
+        50,
+        2.3,
+        29
+      ],
+      "size": [
+        4.48,
+        7,
+        4.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass5",
+      "name": "水草 6"
+    },
+    {
+      "type": "plant",
+      "position": [
+        56,
+        2.3,
+        14
+      ],
+      "size": [
+        7.68,
+        12,
+        7.68
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass6",
+      "name": "水草 7"
+    },
+    {
+      "type": "plant",
+      "position": [
+        69,
+        2.3,
+        19
+      ],
+      "size": [
+        4.48,
+        7,
+        4.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass7",
+      "name": "水草 8"
+    },
+    {
+      "type": "plant",
+      "position": [
+        74,
+        2.3,
+        10
+      ],
+      "size": [
+        10.88,
+        17,
+        10.88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass8",
+      "name": "水草 9"
+    },
+    {
+      "type": "plant",
+      "position": [
+        73,
+        2.3,
+        32
+      ],
+      "size": [
+        5.12,
+        8,
+        5.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass9",
+      "name": "水草 10"
+    },
+    {
+      "type": "plant",
+      "position": [
+        25,
+        2.3,
+        35
+      ],
+      "size": [
+        3.2,
+        5,
+        3.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass10",
+      "name": "水草 11"
+    },
+    {
+      "type": "plant",
+      "position": [
+        44,
+        2.3,
+        32
+      ],
+      "size": [
+        3.84,
+        6,
+        3.84
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "id": "grass11",
+      "name": "水草 12"
+    }
+  ],
+  "measurements": [],
+  "controls": [],
+  "ui": {}
+}

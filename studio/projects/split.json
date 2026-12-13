@@ -1,0 +1,22 @@
+{
+ "version":1,"name":"双支路 · 分流实验","domain":{"shape":"box","size":[48,22,26],"level":20},
+ "settings":{"resolution":48,"motion":"none","coarse":true},
+ "objects":[
+  {"id":"supply","type":"inlet","name":"供水口","position":[4,10,13],"diameter":4,"flow":720},
+  {"id":"fin","type":"box","name":"导流板","position":[29.5,11,13],"size":[37,22,2],"color":"#1c7086","opacity":0.62},
+  {"id":"a","type":"outlet","name":"A 支路","position":[42,10,6],"diameter":4,"flow":240},
+  {"id":"b","type":"outlet","name":"B 支路","position":[42,10,20],"diameter":4,"flow":480},
+  {"id":"sensor","type":"probe","name":"分流前","position":[9,10,13],"hidden":true}
+ ],
+ "measurements":[
+  {"id":"up","type":"flowSection","name":"分流前","center":[9,10,13],"normal":[1,0,0],"width":26,"height":20},
+  {"id":"a1","type":"flowSection","name":"A 支路","center":[27,10,6],"normal":[1,0,0],"width":12,"height":20},
+  {"id":"b1","type":"flowSection","name":"B 支路","center":[27,10,20],"normal":[1,0,0],"width":12,"height":20},
+  {"id":"zone","type":"speedRegion","name":"A 支路中段","center":[26,10,6],"size":[12,20,12]}
+ ],
+ "controls":[
+  {"id":"split","label":"A 支路设定","unit":"L/h","min":0,"max":720,"targets":[{"id":"a","field":"flow"},{"id":"b","field":"flow","scale":-1,"offset":720}]},
+  {"id":"pitch","label":"供水仰角","unit":"°","min":-60,"max":60,"targets":[{"id":"supply","field":"rotation.2"}]}
+ ],
+ "ui":{"title":"双支路分配","seconds":5,"hint":"总供水 720 L/h，B 自动取剩余流量。两支路的实际净流量在下方测量。","camera":[0.45,1.2,1]}
+}

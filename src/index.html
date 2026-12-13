@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>FlowLab · 三维流体模拟</title>
+<style>/*CSS*/</style></head><body>
+<header>
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36"><defs><linearGradient id="water" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#14c6fb"/><stop offset="1" stop-color="#1754ee"/></linearGradient></defs><rect x="1" y="1" width="34" height="34" rx="10" fill="url(#water)"/><path d="M6 15 Q10 9 18 14 T30 11 M6 20 Q10 14 18 19 T30 16 M6 25 Q10 19 18 24 T30 21" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/></svg>FlowLab</div>
+<nav id="scenarios"><button data-n="0"><i i="Fish"></i>鱼缸造流</button><button data-n="1"><i i="TestTube"></i>试管振荡</button><button data-n="2"><i i="Waves"></i>水槽晃动</button></nav>
+<div class="actions"><button id="help" title="使用说明"><i i="CircleHelp"></i></button><button class="export" id="export"><i i="Download"></i>导出数据</button></div>
+</header>
+<main>
+<aside><div class="panelhead"><strong>参数设置</strong><button id="defaults"><i i="RotateCcw"></i>恢复默认</button></div><div id="settings"></div></aside>
+<div id="stage">
+<div id="view"></div>
+<div class="top">
+<div class="modes float" id="modes"><button data-n="0" class="active"><i i="Wind"></i>流线</button><button data-n="1"><i i="ScatterChart"></i>粒子</button><button data-n="2"><i i="Layers"></i>切片</button></div>
+<div class="tools float"><button id="home" title="恢复视角"><i i="Box"></i></button><button id="dims" class="on" title="显示或隐藏尺寸"><i i="Ruler"></i></button><button id="full" title="全屏"><i i="Maximize"></i></button></div>
+</div>
+<div id="sliceTools" class="float" hidden><select id="plane"><option value="z">XY 正视</option><option value="y">XZ 俯视</option><option value="x">ZY 侧视</option></select><input type="range" min="1" max="99" value="50" id="slice" aria-label="切片位置"><span id="sliceNum">50%</span></div>
+<div id="legend"><b>流速</b><span>m/s</span><div class="scale"><div class="gradient"></div><div id="ticks"></div></div></div>
+<div id="note" hidden></div>
+<div class="bottom">
+<div class="playback float">
+<button id="play" title="暂停模拟 (空格)"><i i="Pause"></i></button>
+<button id="step" title="单步计算"><i i="StepForward"></i></button>
+<button id="restart" title="从零开始"><i i="RotateCcw"></i></button>
+<span class="rule"></span><button class="timer" id="clock" title="定时计算"><i i="Timer"></i><span id="time">0.00</span> s<i i="ChevronDown"></i></button>
+<span class="rule"></span><label class="speed"><select id="speed" aria-label="模拟倍速"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><i i="ChevronDown"></i></label>
+</div>
+</div>
+<dialog id="timed"><form id="timeForm">
+<div class="panelhead"><strong>定时计算</strong><button type="button" id="cancelTime"><i i="X"></i></button></div>
+<article><p>从静水开始全速计算，到指定时间自动暂停。可用于比较不同方案。</p>
+<label class="row">目标时间<span class="unit"><input id="until" type="number" step="0.01" min="0.01" max="600" required value="4">s</span></label>
+<button type="submit" class="start">开始计算</button></article></form></dialog>
+</div>
+<footer>
+<div id="status"><em></em><span>运行中</span></div>
+<div><i i="Droplets"></i>水量<b id="volume">—</b></div>
+<div><i i="Gauge"></i>平均流速<b id="avg">—</b></div>
+<div><i i="Zap"></i>最大流速<b id="max">—</b></div>
+<div title="流速小于 0.01 m/s 的体积占比"><i i="CircleDashed"></i>低速区<b id="slow">—</b></div>
+<div><i i="ArrowUpDown"></i>水面高差<b id="diff">—</b></div>
+<div id="grid" title="自动网格 X × Y × Z"></div>
+</footer>
+</main>
+<dialog id="manual"><div class="panelhead"><strong>使用说明与计算边界</strong><button id="close"><i i="X"></i></button></div>
+<article><h3>如何比较不同方案</h3>
+<p>选择实验，调节左侧参数。拖动旋转，滚轮缩放，右键平移。空格暂停，单步按钮每次推进一个计算步。倍速是目标上限，实际进度以模拟时间为准。</p>
+<p>修改几何、水位或精度会重算。泵和晃动可以在运行中调节。点回转箭头可保留参数并从静水重算。点击底部计时器，设定目标时间并全速计算。建议比较相同时间的结果，再提高一档精度检查差异。低速区占比对网格和阈值很敏感。</p>
+<h3>读懂流场</h3>
+<p>流线沿当前三维速度场绘制，线上的亮点提示方向。粒子用于观察随时间的输运。切片可移动，鼠标移到切片上读取速度。颜色按当前最大流速自动缩放。低速区指速度低于 0.01 m/s 的水体占比。</p>
+<p>导出当前帧的 CSV。坐标原点为容器左后下角，X 沿长边向右，Y 竖直向上，Z 沿宽边朝前。试管用外接方框定位。</p>
+<h3>模型与限制</h3>
+<p>不可压水，重力 9.81 m/s²。自动生成交错网格，半拉格朗日对流、压力投影、守恒水面通量。固壁不穿透，含数值耗散及简化阻尼。圆形壁面用网格逼近。试管为平底圆筒，忽略弯月面和表面张力。</p>
+<p>造流泵用局部动量驱动，目标速度取额定流量除以出口面积。网格过粗时会展宽射流。泵外壳只用于标示位置，不模拟过滤管路、叶轮和实际扬程。水平振荡使用容器坐标系中的惯性力，振幅为单边位移。</p>
+<p>适合比较流动趋势。单值水面不支持翻卷、飞溅、干底和溢流。未解析湍流、微尺度黏性或气泡，局部速度需结合实测校准。</p></article></dialog>
+<script>/*JS*/</script></body></html>

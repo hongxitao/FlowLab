@@ -1,0 +1,12 @@
+{
+ "template":"blank","name":"自定义弯道",
+ "domain":{"shape":"custom","size":[72,24,48],"level":20},
+ "ops":[
+   {"op":"add","object":{"id":"wet","type":"polygon","name":"L 形水道","points":[[0,0],[72,0],[72,48],[50,48],[50,21],[0,21]],"role":"water","size":[72,20,48],"position":[36,10,24]}},
+   {"op":"add","object":{"id":"pipein","type":"inlet","position":[6,15,10],"flow":720,"diameter":4}},
+   {"op":"add","object":{"id":"pipeout","type":"outlet","position":[61,7,43],"flow":720,"diameter":4,"rotation":[0,-90,0]}},
+   {"op":"add","object":{"id":"wall","type":"box","position":[35,10,10],"size":[4,20,22]}},
+   {"op":"add","object":{"id":"hole","type":"cylinder","position":[35,10,10],"size":[10,10,10],"role":"void","rotation":[0,0,90]}},
+   {"op":"add","object":{"id":"probe","type":"probe","position":[52,13,12]}}
+ ]
+}

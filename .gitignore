@@ -1,0 +1,25 @@
+# Local installation, secrets, editor state
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+*.zip
+
+# Live agent state and per-run exports
+/dist/agent-scene.json*
+/field.csv
+/report.json
+/rear/field.csv
+/rear/initial.json
+/study/[0-9]*_[0-9]*.csv
+/studio/examples/outputs/*.csv

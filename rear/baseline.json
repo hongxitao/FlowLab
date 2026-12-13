@@ -1,0 +1,84 @@
+{
+  "time": 8,
+  "steps": 234,
+  "sections": [
+    {
+      "name": "主缸入滤",
+      "areaCm2": 48,
+      "netLh": 599.988493007237,
+      "reverseLh": 0
+    },
+    {
+      "name": "底缝 1",
+      "areaCm2": 60,
+      "netLh": 599.9957535087867,
+      "reverseLh": 0
+    },
+    {
+      "name": "上升道 1",
+      "areaCm2": 60,
+      "netLh": 600.0001284117214,
+      "reverseLh": 0
+    },
+    {
+      "name": "板顶 1",
+      "areaCm2": 60,
+      "netLh": 599.9890674060711,
+      "reverseLh": 0
+    },
+    {
+      "name": "底缝 2",
+      "areaCm2": 60,
+      "netLh": 599.9957063736804,
+      "reverseLh": 0
+    },
+    {
+      "name": "上升道 2",
+      "areaCm2": 60,
+      "netLh": 600.0000977732824,
+      "reverseLh": 0
+    },
+    {
+      "name": "板顶 2",
+      "areaCm2": 60,
+      "netLh": 599.9871757498959,
+      "reverseLh": 0
+    }
+  ],
+  "volumeL": 82.368,
+  "grid": [
+    60,
+    36,
+    40
+  ],
+  "fluidCells": 82368,
+  "maxCms": 18.684469741117024,
+  "meanCms": 0.7749173614510851,
+  "slowPct": 77.44269619269619,
+  "divRms": 0.00014102192085450115,
+  "levelSpanMm": 0,
+  "ports": [
+    {
+      "id": "return",
+      "type": "inlet",
+      "flow": 600,
+      "direction": [
+        -0.7269053280384555,
+        -0.20791169081775931,
+        0.6545084971874738
+      ]
+    },
+    {
+      "id": "pickup",
+      "type": "outlet",
+      "flow": 600,
+      "direction": [
+        2.220446049250313e-16,
+        1,
+        0
+      ]
+    }
+  ],
+  "probes": [],
+  "warnings": []
+}

@@ -1,0 +1,63 @@
+{
+  "time": 8,
+  "steps": 200,
+  "sections": [
+    {
+      "name": "主缸入滤",
+      "areaCm2": 48,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "底缝 1",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "上升道 1",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "板顶 1",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "底缝 2",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "上升道 2",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    },
+    {
+      "name": "板顶 2",
+      "areaCm2": 60,
+      "netLh": 0,
+      "reverseLh": 0
+    }
+  ],
+  "volumeL": 82.368,
+  "grid": [
+    60,
+    36,
+    40
+  ],
+  "fluidCells": 82368,
+  "maxCms": 0,
+  "meanCms": 0,
+  "slowPct": 100,
+  "divRms": 0,
+  "levelSpanMm": 0,
+  "ports": [],
+  "probes": [],
+  "warnings": []
+}

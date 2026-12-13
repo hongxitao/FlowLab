@@ -1,0 +1,14 @@
+{
+  "template": "blank", "name": "回流通道 · 三挡板",
+  "domain": {"size":[80,30,32],"level":25},
+  "settings":{"resolution":48},
+  "ops":[
+    {"op":"add","object":{"id":"feed","name":"左上进水","type":"inlet","position":[4,20,8],"rotation":[0,-10,-8],"flow":1200,"diameter":4}},
+    {"op":"add","object":{"id":"drain","name":"右下出水","type":"outlet","position":[76,6,23],"flow":1200,"diameter":4}},
+    {"op":"add","object":{"id":"baffle","name":"导流板","type":"box","position":[20,13,11],"size":[2,26,22]}},
+    {"op":"array","id":"baffle","count":3,"step":[20,0,0]},
+    {"op":"set","id":"baffle-1","patch":{"position":[40,13,21]}},
+    {"op":"add","object":{"id":"p","type":"probe","position":[13,10,25]}},
+    {"op":"array","id":"p","count":4,"step":[18,0,0]}
+  ]
+}

@@ -1,0 +1,75 @@
+# FlowLab 通用项目
+
+使用同一份 dist/index.html 打开不同的项目。顶部「导入」接受完整 JSON。「Agent 建模 → 编辑项目 JSON」会填入当前项目，可直接修改。页面也可以接收 Agent 生成的部分修改。顶部「导出 → 项目 JSON」保存几何、设置、控件与测量定义，不保存流场快照。仿真结果另选「仿真指标 JSON」或「流场 CSV」。
+
+## 快速验收
+
+1. 打开「流速测量」，选择「最高速」或「最低速」。彩色标记随当前时间步移动。相同速度有多个网格时取第一个。统计覆盖全部水格，包括近壁水格、泵口附近，排除实体和空气。最低值是一个单元的瞬时速率，不能单独判定长期死水区。
+2. 点击「手动选点」，切换 XY、XZ 或 ZY 切片，拖动滑块，再点击水域。坐标取采样网格的中心。可暂停后连续比较。「保存为固定测点」把当前坐标写入对象列表，保持当前时间。用对象属性输入具体坐标可重新定位。Esc 清除临时定位。
+3. 在「流速测量」下方的「测量工具」添加、修改或删除断面和区域。测量定义变动会重新计算。通过「对象属性」中的项目控件调参数，使用相同定时时长对比。
+4. 导入 projects/five.json。项目有 5 个仓、4 个断面、一个区域和一个测点。选择「五仓剖面」，从静水计算到 5 秒。将悬空高度从 3 改为 5 cm，比较第 1 和第 3 个断面的速度。这个文件不在内置项目菜单中，可独立替换。目录中的 five-report.json 为出厂参数的计算摘要。
+
+## 项目格式
+
+完整文件使用 version 1。domain.size 按 [长, 高, 前后宽] 填写，单位厘米，原点在左后下角。X 向右、Y 向上、Z 向前。domain.level 为距底水位。objects 为几何、水口和固定测点，几何参数详见 SKILL.md。可组合基本体、布尔切除、封闭三角网格和自定义流体区。每个对象使用唯一的稳定 ID，避免通过名称定位。参考文件如下。
+
+|文件|用途|
+|---|---|
+|studio/projects/rear.json|三仓背滤，两组底缝和板高联动|
+|studio/projects/mytank.json|照片草缸，雨淋管、双吸口和植被|
+|studio/projects/split.json|双支路，B 的流量自动取总量减 A|
+|studio/projects/waves.json|用关键帧给出水平加速度，并用控件调幅|
+|projects/five.json|独立五仓文件，任意 ID，网页无专属代码|
+
+### 采样与测量
+
+固定点使用 objects 中的 probe，隐藏标记不会禁用采样。全场 extrema 自动输出。断面和区域放在 measurements 数组。下例展示两种测量，可独立复制进项目。
+
+```json
+{
+  "measurements": [
+    {"id":"gap","name":"底缝","type":"flowSection","center":[16,2,7.5],"normal":[1,0,0],"width":15,"height":4},
+    {"id":"pool","name":"缓流区","type":"speedRegion","center":[8,12,8],"size":[8,10,8]}
+  ]
+}
+```
+
+- 断面目前支持沿坐标轴的矩形，normal 只取 ±X、±Y 或 ±Z 单位向量。X 法向时宽高沿 Z、Y，Y 法向时沿 X、Z，Z 法向时沿 X、Y。可选 track 填对象 ID，仅跟随其中心的法向坐标。中心吸附到最近计算面，按格面中心是否落入矩形取舍，仅计两侧均为水的格面。若开口形状会变，优先用覆盖整个通道的断面，由固体自动裁掉封闭部分。
+- sections 输出面积 areaCm2、净流量 netLh、反向流量绝对值 reverseLh、平均法向速度 meanNormalCms 和吸附后的中心。沿法向为正。零有效面积时平均速度为空。净流量为面速度乘面积后求和再乘 3.6。流场 CSV 使用单元中心速度，不能代替上述面通量。
+- regions 为轴对齐长方体内水格的 count、minCms、meanCms、maxCms。空区返回空值。probes 是固定点速度分量，extrema.min 和 extrema.max 包含 position、velocity 和 speedCms。单位分别为 cm、cm/s 和 cm/s。
+
+### 可复用面板
+
+controls 数组中的每个数字控件声明 id、label、unit、可选 min 与 max、targets 数组。取第一个目标反算面板初值。一个控件可同时驱动多个数值字段。每个目标写入「控件值 × scale + offset」，默认系数为 1 和 0。使用已有数字字段，禁止脚本和任意属性访问。
+
+```json
+{"controls":[{"id":"split","label":"A 支路设定","unit":"L/h","min":0,"max":720,"targets":[{"id":"a","field":"flow"},{"id":"b","field":"flow","scale":-1,"offset":720}]}]}
+```
+
+目标 scope 默认 object，另支持 domain、settings、measurement。对象和测量需要 id。field 支持位置、尺寸、角度分量如 position.1，或 flow、diameter、spray.holes、drag、level、frequency、keyframes.1.ax、width 等。使用 values 发送增量可以联动全部目标。直接用 ops 改对象只修改指定字段，需自行维护约束。改变几何时检查断面是否仍覆盖通道。
+
+ui.title、hint、seconds 定义参数区标题、说明和定时按钮。ui.camera 可给相机方向，display 取 lines、particles、slice、off，locate 可取 max 或 min。ui.profile 的 z 区间指定沿前后方向平均的范围，name 是按钮标题，labels 中提供 x 与 text 用作顶部标注，另给 y 则为水域内标注。ui.referenceFlow 只用于所有断面串联的场景，填入参考水口 ID。分支结构不要启用串联流量校验。
+
+### 运动
+
+settings.motion 可选 none、x、z、orbit、rotary、timeline。timeline 指定 keyframes，首帧 time 为 0 秒，之后严格递增。ax、az 单位 cm/s²，表示作用于液体的水平等效加速度。omega、alpha 是绕竖轴的角速度和角加速度，单位 rad/s、rad/s²，radius 为偏心半径 cm。缺失分量取 0，帧间线性插值，末帧后驱动归零，loop 为 true 时循环。角速度和角加速度须自行保证一致。运动作用于整体容器，采用小幅自由面近似。独立运动的叶轮、任意变形边界、新物理过程仍需扩展求解器。
+
+### Agent 调用
+
+```bash
+node dist/agent.mjs schema
+node dist/agent.mjs validate projects/five.json
+node dist/agent.mjs run projects/five.json field.csv 5
+node dist/agent.mjs mcp
+```
+
+MCP 的 flow_simulate 可传 scene 与 seconds，或 template、values、seconds。浏览器也可以调用如下接口。
+
+```js
+FlowLab.apply({template:'split',values:{split:300}})
+const report = await FlowLab.run(3)
+console.log(report.extrema, report.sections, report.regions)
+console.log(FlowLab.sample([12,10,6]))
+```
+
+新增结构只需生成项目 JSON，再导入或用 flow_publish 发布。无需加入内置菜单或修改 HTML。项目参考数据在 studio/projects，旧版 rear、photo 标记只用作一次性兼容迁移。内置整机参照和早期 NO₃ 回放保留旧功能。

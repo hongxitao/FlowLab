@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><head><title>FlowLab | 三维流体工作台</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>/*css*/</style></head>
+<body><header>
+<div id="brand"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#079884"/><path d="M6 15Q10 10 18 14T30 12M6 20Q10 15 18 19T30 17M6 25Q10 20 18 24T30 22" stroke="white" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>FlowLab</div>
+<button id="project" class="title"></button><span id="state"></span>
+<div class="tools"><button id="undo" title="撤销 Ctrl Z"></button><button id="redo" title="重做 Ctrl Shift Z"></button></div>
+<div class="push"></div><button id="agent" class="ai"></button><button id="import"></button><button id="export"></button><button id="save" class="green"></button><button id="help" title="帮助"></button>
+</header>
+<main><aside id="left">
+<div class="head">场景对象<button id="add" title="添加模型"></button></div>
+<div class="scroll" id="tree"></div>
+<div class="library"><div>模型库 <button id="all">全部</button></div><div id="quick"></div></div>
+</aside>
+<section id="stage">
+<div id="viewport"><div id="speedPin" hidden><span id="pinText"></span></div></div>
+<canvas hidden id="profile"></canvas>
+<div id="viewBar" hidden><div class="float"><button id="isoView">全缸</button><button id="topView">俯视</button><button id="profileView">背滤剖面</button></div></div>
+<div class="top overlay"><div id="modes" class="float"></div><div id="angles" class="float"></div></div>
+<div id="machine" hidden><button class="float" id="switchMachine">查看整机</button></div>
+<div id="notice" hidden></div>
+<div id="cut" hidden class="float"><select id="axis" aria-label="切片平面"><option value="z">XY 正视</option><option value="y">XZ 俯视</option><option value="x">ZY 侧视</option></select><input aria-label="切片位置" type="range" min="0" max="100" value="50" id="slice"><span id="percent">50%</span></div>
+<div id="legend"><div>流速 <small>cm/s</small></div><div class="color"></div><div id="tick"></div></div>
+<div class="bottom overlay"><div class="float playback">
+<button class="green" id="play"></button><button id="restart" title="从静水重算"></button><button id="timer" title="定时计算"></button><label><select id="speed" aria-label="模拟速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select></label><i></i><button id="display"></button></div></div>
+<button id="mobileLeft" class="float mobile" title="场景对象"></button><button id="mobileRight" class="float mobile" title="属性"></button>
+<div id="toast" hidden></div>
+</section>
+<aside id="right"><div class="tabs"><button id="props" class="active">对象属性</button><button id="measure">流速测量</button><button id="settings">仿真设置</button></div><div id="inspector" class="scroll"></div></aside>
+</main>
+<footer><div id="status"><i></i><span>初始化</span></div><div id="stats"></div><span id="grid"></span></footer>
+<div id="menu" hidden></div>
+<input type="file" id="file" accept=".json,.stl,.obj,.glb" hidden>
+<dialog id="dialog"><form id="dialogForm"><div class="head"><span id="dialogTitle"></span><button type="button" id="close" title="关闭"></button></div><article id="dialogBody"></article><div id="err"></div><div class="foot"><button type="button" id="cancel">取消</button><button class="green" id="confirm">确定</button></div></form></dialog>
+<script>/*script*/</script></body></html>

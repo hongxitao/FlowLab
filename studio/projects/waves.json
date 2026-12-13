@@ -1,0 +1,10 @@
+{
+ "version":1,"name":"脉冲摇晃 · 实验槽","domain":{"shape":"box","size":[24,14,10],"level":10},
+ "settings":{"resolution":28,"motion":"timeline","radius":0,"loop":true,
+ "keyframes":[{"time":0},{"time":0.15,"ax":45},{"time":0.4,"ax":-45},{"time":0.55},{"time":1.2}]},
+ "objects":[{"type":"box","id":"step","name":"底部挡板","position":[12,2.5,5],"size":[1.5,5,10],"color":"#3c8491"},
+ {"type":"probe","id":"sensor","position":[4,8,5],"name":"左侧测点"}],
+ "controls":[{"id":"acc","label":"峰值加速度","unit":"cm/s²","min":0,"max":80,"targets":[{"scope":"settings","field":"keyframes.1.ax"},{"scope":"settings","field":"keyframes.2.ax","scale":-1}]}],
+ "measurements":[{"id":"over","name":"越板断面","type":"flowSection","normal":[1,0,0],"center":[12,5,5],"width":10,"height":10}],
+ "ui":{"title":"水平脉冲","hint":"每 1.2 秒重复一次，前 0.55 秒施加正反向加速度。","seconds":1.2}
+}

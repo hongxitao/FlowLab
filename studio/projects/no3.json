@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "NO₃ 检测机 · 反应管 01",
+  "domain": {
+    "shape": "cylinder",
+    "size": [
+      1.6,
+      5.25,
+      1.6
+    ],
+    "level": 2.984
+  },
+  "settings": {
+    "resolution": 26,
+    "motion": "rotary",
+    "frequency": 1,
+    "angle": 7,
+    "radius": 5.5,
+    "amplitude": 1,
+    "duration": 5
+  },
+  "objects": [
+    {
+      "type": "probe",
+      "position": [
+        0.8,
+        0.95,
+        0.8
+      ],
+      "size": [
+        0.4,
+        0.4,
+        0.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "role": "reference",
+      "name": "比色光轴",
+      "id": "optical"
+    }
+  ],
+  "machine": true,
+  "ui": {
+    "title": "偏心转盘",
+    "hint": "整机仅作参照。当前求解单管水流，不含化学反应或球液耦合。",
+    "seconds": 5
+  },
+  "controls": [
+    {
+      "id": "swing",
+      "label": "单侧摆幅",
+      "unit": "°",
+      "targets": [
+        {
+          "scope": "settings",
+          "field": "angle"
+        }
+      ],
+      "min": 0,
+      "max": 90
+    },
+    {
+      "id": "freq",
+      "label": "频率",
+      "unit": "Hz",
+      "targets": [
+        {
+          "scope": "settings",
+          "field": "frequency"
+        }
+      ],
+      "min": 0,
+      "max": 20
+    }
+  ],
+  "measurements": []
+}

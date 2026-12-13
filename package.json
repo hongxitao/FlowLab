@@ -1,0 +1,22 @@
+{
+  "name": "flowlab",
+  "version": "1.0.0",
+  "description": "三维水体流场快速模拟",
+  "scripts": {
+    "test": "node studio/verify.mjs",
+    "build": "asc studio/fluid.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o studio/fluid.wasm && node studio/build.mjs",
+    "start": "node serve.mjs",
+    "browser": "node studio/check.cjs",
+    "classic": "asc src/solver.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o dist/solver.wasm && node build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "dependencies": {
+    "assemblyscript": "^0.28.21",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.91.0",
+    "three": "^0.187.0"
+  }
+}

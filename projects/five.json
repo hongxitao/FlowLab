@@ -1,0 +1,352 @@
+{
+  "version": 1,
+  "name": "五仓底滤 · 独立项目",
+  "domain": {
+    "shape": "box",
+    "size": [
+      54,
+      26,
+      16
+    ],
+    "level": 23
+  },
+  "settings": {
+    "resolution": 54,
+    "motion": "none",
+    "coarse": true
+  },
+  "objects": [
+    {
+      "id": "feed",
+      "name": "进水",
+      "type": "inlet",
+      "position": [
+        4,
+        19,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        -82
+      ],
+      "diameter": 3.6,
+      "flow": 420
+    },
+    {
+      "id": "drain",
+      "name": "出水",
+      "type": "outlet",
+      "position": [
+        49,
+        4,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "diameter": 4,
+      "flow": 420
+    },
+    {
+      "id": "panel0",
+      "name": "悬空隔板 1",
+      "type": "box",
+      "position": [
+        10.5,
+        14.5,
+        8
+      ],
+      "size": [
+        1,
+        23,
+        16
+      ],
+      "color": "#1c5588",
+      "opacity": 0.7,
+      "profile": true
+    },
+    {
+      "id": "panel1",
+      "name": "落底隔板 2",
+      "type": "box",
+      "position": [
+        21.5,
+        10,
+        8
+      ],
+      "size": [
+        1,
+        20,
+        16
+      ],
+      "color": "#008975",
+      "opacity": 0.7,
+      "profile": true
+    },
+    {
+      "id": "panel2",
+      "name": "悬空隔板 3",
+      "type": "box",
+      "position": [
+        32.5,
+        14.5,
+        8
+      ],
+      "size": [
+        1,
+        23,
+        16
+      ],
+      "color": "#1c5588",
+      "opacity": 0.7,
+      "profile": true
+    },
+    {
+      "id": "panel3",
+      "name": "落底隔板 4",
+      "type": "box",
+      "position": [
+        43.5,
+        10,
+        8
+      ],
+      "size": [
+        1,
+        20,
+        16
+      ],
+      "color": "#008975",
+      "opacity": 0.7,
+      "profile": true
+    },
+    {
+      "id": "p",
+      "name": "末仓近底",
+      "type": "probe",
+      "position": [
+        47,
+        2,
+        5
+      ],
+      "hidden": true
+    }
+  ],
+  "measurements": [
+    {
+      "type": "flowSection",
+      "name": "过板 1",
+      "id": "gate0",
+      "center": [
+        10.5,
+        13,
+        8
+      ],
+      "width": 16,
+      "height": 26,
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "track": "panel0"
+    },
+    {
+      "type": "flowSection",
+      "name": "过板 2",
+      "id": "gate1",
+      "center": [
+        21.5,
+        13,
+        8
+      ],
+      "width": 16,
+      "height": 26,
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "track": "panel1"
+    },
+    {
+      "type": "flowSection",
+      "name": "过板 3",
+      "id": "gate2",
+      "center": [
+        32.5,
+        13,
+        8
+      ],
+      "width": 16,
+      "height": 26,
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "track": "panel2"
+    },
+    {
+      "type": "flowSection",
+      "name": "过板 4",
+      "id": "gate3",
+      "center": [
+        43.5,
+        13,
+        8
+      ],
+      "width": 16,
+      "height": 26,
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "track": "panel3"
+    },
+    {
+      "type": "speedRegion",
+      "name": "第三仓中段",
+      "id": "middle",
+      "center": [
+        27,
+        11,
+        8
+      ],
+      "size": [
+        10,
+        12,
+        16
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "rate",
+      "label": "循环流量",
+      "unit": "L/h",
+      "targets": [
+        {
+          "id": "feed",
+          "field": "flow"
+        },
+        {
+          "id": "drain",
+          "field": "flow"
+        }
+      ],
+      "min": 0,
+      "max": 1500
+    },
+    {
+      "id": "clearance",
+      "label": "悬空高度",
+      "unit": "cm",
+      "min": 1,
+      "max": 10,
+      "targets": [
+        {
+          "id": "panel0",
+          "field": "size.1",
+          "scale": -1,
+          "offset": 26
+        },
+        {
+          "id": "panel0",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 13
+        },
+        {
+          "id": "panel2",
+          "field": "size.1",
+          "scale": -1,
+          "offset": 26
+        },
+        {
+          "id": "panel2",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "id": "height",
+      "label": "落底板高度",
+      "unit": "cm",
+      "min": 12,
+      "max": 22,
+      "targets": [
+        {
+          "id": "panel1",
+          "field": "size.1",
+          "scale": 1,
+          "offset": 0
+        },
+        {
+          "id": "panel1",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 0
+        },
+        {
+          "id": "panel3",
+          "field": "size.1",
+          "scale": 1,
+          "offset": 0
+        },
+        {
+          "id": "panel3",
+          "field": "position.1",
+          "scale": 0.5,
+          "offset": 0
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "title": "五仓循环",
+    "seconds": 5,
+    "hint": "两块悬空板与两块落底板交替布置。空仓测试，未计滤材阻力。",
+    "camera": [
+      0.32,
+      0.52,
+      1
+    ],
+    "referenceFlow": "feed",
+    "profile": {
+      "name": "五仓剖面",
+      "z": [
+        0,
+        16
+      ],
+      "labels": [
+        {
+          "text": "仓 1",
+          "x": 5
+        },
+        {
+          "text": "仓 2",
+          "x": 16
+        },
+        {
+          "text": "仓 3",
+          "x": 27
+        },
+        {
+          "text": "仓 4",
+          "x": 38
+        },
+        {
+          "text": "仓 5",
+          "x": 49
+        }
+      ],
+      "note": "下穿  ›  上翻  ›  下穿  ›  上翻"
+    }
+  }
+}

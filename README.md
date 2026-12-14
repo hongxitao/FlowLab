@@ -4,7 +4,24 @@ FlowLab 面向水族造景、养殖和设备 DIY 玩家。在浏览器里搭建�
 
 > **非商业许可**　欢迎学习、改造和非商业分享。商业用途请先取得单独授权。[查看许可说明](#使用许可)
 
-![双支路水槽的流线和最高流速定位](projects/speed.png)
+## 视频教程 · 从建缸到测量
+
+保持回水量 600 L/h，把三仓背滤缸的底缝从 4 cm 缩到 2 cm，水流会快多少？跟着视频建缸、运行两次仿真，再比较同一断面的平均流速。
+
+[![观看 FlowLab 项目介绍和使用教程，时长 2 分 16 秒](media/FlowLab-guide.jpg)](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-guide.mp4)
+
+**[播放或下载 MP4](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-guide.mp4)** · [仓库内的视频文件](media/FlowLab-guide.mp4) · [中文字幕 SRT](media/FlowLab-guide.zh-CN.srt)
+
+| 时间 | 跟着操作 |
+| --- | --- |
+| 00:16 | 打开本地网页，用模板创建三仓背滤缸 |
+| 00:36 | 旋转视角，在俯视图和剖面中追踪水路 |
+| 00:56 | 调整底缝，对比第 8 秒的断面读数 |
+| 01:22 | 定位最高流速，手动选点并保存 |
+| 01:38 | 复制建模说明，下载供外部 AI 试算的建模包 |
+| 01:52 | 导入 JSON，核对修复建议，复制诊断报告并导出结果 |
+
+视频使用 FlowLab 的实际仿真画面和读数，剪短了计算等待时间。普通话旁白由 MeloTTS 本地合成。下载仓库后也可直接打开 `media/FlowLab-guide.mp4` 离线观看。
 
 ## 快速开始
 
@@ -13,6 +30,8 @@ FlowLab 面向水族造景、养殖和设备 DIY 玩家。在浏览器里搭建�
 3. 点击左上角项目名切换示例，或点击「导入」选择 [五仓底滤项目](projects/five.json)。先用鼠标左键拖动视角，再用滚轮缩放。
 4. 选择右侧「流速测量」，点「最高速」或「最低速」跟踪位置。点「手动选点」，拖动切片滑块后点击水域，可将坐标保存为固定测点。
 5. 使用「导出 → 项目 JSON」保存可再次编辑的项目。需要分析时另行导出仿真指标 JSON 或流场 CSV。
+
+![双支路水槽的流线和最高流速定位](projects/speed.png)
 
 ## 第一次对照实验
 

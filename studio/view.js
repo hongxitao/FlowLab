@@ -344,7 +344,7 @@ export class View{
    let down
    canvas.addEventListener('pointerdown',e=>{this.moved=false;down=[e.offsetX,e.offsetY]},{capture:true})
    canvas.addEventListener('pointerup',e=>{
-     if(this.moved||!down||Math.hypot(e.offsetX-down[0],e.offsetY-down[1])>4||e.button!==0)return
+     if(this.levelMode||this.moved||!down||Math.hypot(e.offsetX-down[0],e.offsetY-down[1])>4||e.button!==0)return
      const ray=new T.Raycaster();ray.setFromCamera({x:e.offsetX/el.clientWidth*2-1,y:1-e.offsetY/el.clientHeight*2},cam)
      if(this.pickSlice&&this.meta&&/^[xyz]/.test(this.display)){
        const {g}=this.meta,k='xyz'.indexOf(this.display[0]),n=[g.nx,g.ny,g.nz][k]
@@ -357,7 +357,7 @@ export class View{
      let o=hits[0]?.object;while(o&&o.parent!==this.root)o=o.parent
      select(o?.name||'domain')
    })
-   new ResizeObserver(()=>{if(!el.clientWidth)return;renderer.setSize(el.clientWidth,el.clientHeight);this.fit();this.draw()}).observe(el)
+   new ResizeObserver(()=>{if(this.levelMode||!el.clientWidth)return;renderer.setSize(el.clientWidth,el.clientHeight);this.fit();this.draw()}).observe(el)
  }
  fit(){
    if(!this.s)return
@@ -510,7 +510,7 @@ export class View{
    this.draw()
  }
  draw(){
-   if(!this.s||!this.root)return
+   if(this.levelMode||!this.s||!this.root)return
    this.renderer.render(this.scene,this.cam)
    let W=this.el.clientWidth,H=this.el.clientHeight
    const mark=document.getElementById('speedPin')

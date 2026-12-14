@@ -27,7 +27,7 @@
 
 ### 过滤与颗粒
 
-可选顶层 `water` 定义水路，`settings.surface` 独立设置三维水面。控件可用 `scope: "link"` 绑定自定义连接的 flow、crest、area、limitArea、cutoff 等字段。详见[水位与管路](WATER.md)。
+自定义水仓可用 `rect: [X, Z, 长, 宽]` 与 `base` 确定 3D 位置和底标高，水深来自水路求解结果。留空则用等面积示意仓。可选顶层 `water` 定义水路，`settings.surface` 独立设置三维水面。控件可用 `scope: "link"` 绑定自定义连接的 flow、crest、area、limitArea、cutoff 等字段。详见[水位与管路](WATER.md)。
 
 对象类型 `media` 表示多孔滤材。可将 `resistance`、`clogging`、`capturePct` 绑定到项目控件。顶层 `tracking` 配置鱼便投放，`hydraulics` 配置单回路泵曲线。增量指令会合并这两项各自的一级字段，显式传 null 可删除对应配置。下例保留模板的入滤断面和回水口，改为底面投放。
 

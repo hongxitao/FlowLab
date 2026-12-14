@@ -31,6 +31,10 @@ function generated(s,w){
  const [x,h,z]=s.domain.size,l=s.domain.level
  const t=(id,name,area,level=l,height=h,base=0)=>({id,name,area,level,height,base})
  const main=t('main','主缸',w.area??(x*z*(s.domain.shape==='cylinder'?Math.PI/4:1)))
+ if(s.domain.shape!=='custom'){
+   main.rect=[0,0,x,z]
+   if(s.domain.shape==='cylinder')main.round=true
+ }
  const ins=ports(s,'inlet'),outs=ports(s,'outlet')
  if(w.preset==='custom')return {tanks:structuredClone(w.tanks),links:structuredClone(w.links)}
  if(w.preset==='ports')return {tanks:[main],links:[
@@ -50,6 +54,10 @@ function generated(s,w){
    main.area=x*(z-edge(sill,2,1))
    const ids=['first','rise1','middle','rise2','end']
    const tanks=[main,...widths.map((v,i)=>t(ids[i],['进水仓','上升道 1','滤材仓','上升道 2','泵仓'][i],v*back))]
+   const front=edge(sill,2,1)
+   main.rect=[0,front,x,z-front]
+   const left=[0,...[a,b,c,d].map(o=>edge(o,0,1))]
+   for(let i=0;i<5;i++)tanks[i+1].rect=[left[i],0,widths[i],back]
    const gate=(id,from,to,o,width)=>({id,type:'weir',from,to,crest:edge(o,1,1),width})
    const gap=(id,from,to,o,media)=>({id,type:'opening',from,to,area:back*edge(o,1,-1),height:edge(o,1,-1),...(obj(s,media)?{media:[media]}:{})})
    const links=[gate('window','main','first',sill,sill.size[0]),gap('under0','first','rise1',a,'pad'),gate('over0','rise1','middle',b,back),gap('under1','middle','rise2',c,'bio'),gate('over1','rise2','end',d,back)]
@@ -69,12 +77,19 @@ function generated(s,w){
  const links=[{id:'down',from:'main',to:'end',...drain},{...pump,cutoff:w.cutoff}]
  if(w.returnDiameter)links.push({id:'back',from:'main',to:'end',type:'backflow',cutoff:w.breakLevel,area:area(w.returnDiameter)})
  const bottom=t('end','底滤仓',w.sumpArea,w.sumpLevel,w.sumpHeight)
+ const span=Math.sqrt(w.sumpArea*2),spanZ=span/2
+ bottom.rect=[(x-span)/2,(z-spanZ)/2,span,spanZ]
+ bottom.schematic=true
  if(w.preset==='backpack'){
    range(w.uDiameter,.01,500,'U 管内径')
    const floor=Math.max(0,l-15),elev=w.base+floor,bh=h-floor
    range(w.retention,0,bh,'保水堰高度')
    const inner=t('inner','缸内盒',w.boxArea,Math.max(0,l-floor-1.5),bh,elev)
    const outer=t('outer','缸外盒',w.boxArea,Math.min(bh,Math.max(w.retention,11)),bh,elev)
+   const side=Math.sqrt(w.boxArea)
+   inner.rect=[x+2,(z-side)/2,side,side]
+   outer.rect=[x+side+4,(z-side)/2,side,side]
+   inner.schematic=outer.schematic=true
    links.splice(0,1,{id:'entry',type:'weir',from:'main',to:'inner',crest:w.crest,width:w.width},
      {id:'bridge',type:'siphon',from:'inner',to:'outer',cutoff:w.mouth,wetBoth:true,primed:w.primed,area:area(w.uDiameter)},
      {id:'down',from:'outer',to:'end',...drain,crest:w.retention})
@@ -100,6 +115,8 @@ export function network(s,w=s.water){
  for(const [i,t] of tanks.entries()){
    check(validId(t?.id)&&!ids.has(t.id),'水仓 ID 无效或重复')
    ids.set(t.id,i);t.name=String(t.name||t.id).slice(0,45);t.base??=0
+   if(t.rect!=null)check(Array.isArray(t.rect)&&t.rect.length===4&&t.rect.every((v,k)=>Number.isFinite(v)&&Math.abs(v)<=1e5&&(k<2||v>0)),'水仓 rect 应为 [起点 X, 起点 Z, 长, 宽]，长宽需为正')
+   if(t.round!=null)check(typeof t.round==='boolean','水仓 round 应为布尔值')
    range(t.area,.01,1e8,t.name+' 面积');range(t.height,.01,1e5,t.name+' 高度')
    range(t.level,0,t.height,t.name+' 初始水深');range(t.base,-1e5,1e5,'底标高')
  }
@@ -161,7 +178,7 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
  const events=[],seen=new Set(),frames=[]
  const total=()=>depth.reduce((sum,d,i)=>sum+d*area[i],0)
  const start=total()
- let time=0,added=0,removed=0,off=false,steps=0,frame=0
+ let time=0,added=0,removed=0,off=false,steps=0,frame=0,recordedEvents=0
  const event=(kind,id,at=time)=>{
    if(seen.has(kind+':'+id))return
    seen.add(kind+':'+id);events.push({time:at,kind,id,label:labels[kind]})
@@ -171,7 +188,10 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
    const powerOff=time>=stop-1e-9&&time<restart-1e-9
    if(powerOff!==off){
      off=powerOff;event(off?'stop':'restart','power')
-     if(!off)for(const p of pipes)p.locked=false
+     if(!off)for(const p of pipes){
+       if(p.locked)seen.delete('dry:'+p.q.id)
+       p.locked=false
+     }
    }
    const end=time>=seconds-1e-9
    const dt=end?0:Math.min(.02,seconds-time,...[stop,restart].map(v=>v>time+1e-9?v-time:Infinity))
@@ -244,7 +264,9 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
        if(b>=0)change[b]-=excess;else removed-=excess
      }
    }
-   if(end||time>=frame*seconds/180-1e-9||Math.abs(time-stop)<1e-9||Math.abs(time-restart)<1e-9){
+   // Preserve the actual solver state at every alarm, even between chart samples.
+   if(end||events.length!==recordedEvents||time>=frame*seconds/180-1e-9){
+     recordedEvents=events.length
      frames.push({time,depth:[...depth],flow:Array.from(rates,q=>3.6*q),spillL:spill.reduce((a,b)=>a+b,0)/1000})
      frame=Math.floor(180*time/(seconds||1)+1e-8)+1
    }

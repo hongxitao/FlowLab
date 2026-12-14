@@ -715,7 +715,13 @@ document.addEventListener('keydown',e=>{
  else if(['w','e','r','q'].includes(k))changeMode({w:'translate',e:'rotate',r:'scale',q:'select'}[k])
 })
 function openWater(initial){
- waterPanel(scene,{initial,dialog,download,esc:escapeHTML,apply:(water,surface)=>{
+ const current=worker
+ if(run&&!busy)current?.postMessage({run:false})
+ stopTrace()
+ $('dialog').addEventListener('close',()=>{
+   if(current===worker&&run&&!busy)worker?.postMessage({run:true,speed:rate})
+ },{once:true})
+ waterPanel(scene,{view,initial,dialog,download,esc:escapeHTML,apply:(water,surface)=>{
    const next=edit(scene,{water,settings:{surface}})
    setScene(next)
  }})

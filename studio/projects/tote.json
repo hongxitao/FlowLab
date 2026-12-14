@@ -6,7 +6,7 @@
     {"id":"out","type":"outlet","name":"上水泵","position":[75,6,32],"flow":1600,"diameter":4}
   ],
   "water":{"preset":"custom","seconds":150,"stopAt":45,"restartAt":95,
-    "tanks":[{"id":"main","name":"主缸","area":3200,"height":45,"level":40},{"id":"box","name":"上滤箱","area":900,"height":25,"base":50,"level":12}],
+    "tanks":[{"id":"main","name":"主缸","rect":[0,0,80,40],"area":3200,"height":45,"level":40},{"id":"box","name":"上滤箱","rect":[25,5,30,30],"area":900,"height":25,"base":50,"level":12}],
     "links":[
       {"id":"lift","type":"pump","from":"main","to":"box","intake":"out","returnId":"in","flow":1600,"cutoff":6},
       {"id":"overflow","type":"weir","from":"box","to":"main","width":10,"crest":10,"limitArea":7.07},

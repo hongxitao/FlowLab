@@ -50,7 +50,7 @@ export const projectSchema={
      preset:{enum:['loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),stopAt:range(0,3600),restartAt:range(0,3600),
      area:positive,flow:range(0,1e7),capturePct:range(0,100),cutoff:number,base:number,sumpArea:positive,sumpHeight:positive,sumpLevel:number,
      uDiameter:positive,boxArea:positive,retention:number,mouth:number,diameter:positive,width:positive,crest:number,primed:bool,breakLevel:number,returnDiameter:range(0,500),
-     tanks:list(obj({id,name:text,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),
+     tanks:list(obj({id,name:text,rect:list(number,4),round:bool,schematic:bool,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),
      links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,
        flow:number,cutoff:number,cd:number,area:positive,sill:number,height:positive,width:positive,crest:number,limitArea:positive,wetBoth:bool,
        capturePct:number,primed:bool,media:list(id,0,32)},['id','type']),0,80)

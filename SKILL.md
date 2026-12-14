@@ -13,7 +13,7 @@ description: 在 FlowLab 中替用户搭建可编辑三维水域、进排水和�
 
 ## 水位与管路
 
-草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。明确告知用户水量试验和三维初始流场各自的假设。
+草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。给每个自定义水仓提供 rect [左后角 X, 左后角 Z, 长, 宽] 和底标高 base，让回放水面与隔板对齐。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。明确告知用户水量试验和三维初始流场各自的假设。
 
 ## 无需安装依赖的命令行
 

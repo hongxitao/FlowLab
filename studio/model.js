@@ -88,7 +88,8 @@ export function normalize(src){
  if(s.rear||s.photo||s.machine&&!s.ui)migrate(s)
  return validateProject(s)
 }
-export function edit(scene,request){
+export function edit(scene,request){return normalize(compose(scene,request))}
+export function compose(scene,request){
  let s=request.template?template(request.template):request.scene?normalize(request.scene):clone(scene)
  check(s,'请提供 scene 或 template')
  if(request.name)s.name=request.name
@@ -113,7 +114,7 @@ export function edit(scene,request){
    for(const m of s.measurements)if(m.track&&!ids.has(m.track))delete m.track
  }
  if(request.values)applyValues(s,request.values)
- return normalize(s)
+ return s
 }
 export function geometry(o){
  let g

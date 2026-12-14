@@ -52,6 +52,9 @@ export function modelingPanel(online,hasMesh){
  <li>把返回的内容粘到「项目 JSON」或用顶部「导入」打开项目文件。</li></ol>
  <div class="modelNote">说明包含当前项目、字段规范和示例，分享前请检查内容。${hasMesh?'导入的网格已省略顶点，请另附完整项目文件。':''}</div>
  <div class="row"><button type="button" id="copyPrompt">复制建模说明</button><button type="button" id="brief">下载说明 .txt</button><button type="button" id="sceneFile">导出项目</button></div>
+ <h4>让 Agent 自行验证</h4>
+ <p>把工具包交给能运行 Node.js 22+ 的 Agent。包内含当前项目及完整网格、校验器、求解器、规范和示例。请先检查内容再分享。</p>
+ <div class="row"><button type="button" id="agentKit">下载 AI 建模包</button><button type="button" id="schemaFile">下载 JSON Schema</button></div>
  <h4>用本机 Codex 联动</h4>
  <p>在 VS Code 打开完整工程，用 Node.js 22+ 运行 <code>npm start</code>。在 Codex 里发送建模任务，发布后本机网页会自动接收模型。</p>
  <div class="row"><button type="button" id="codexTask">复制 Codex 任务</button>${online?'<button type="button" id="sync">读取已发布项目</button>':''}</div>
@@ -61,6 +64,7 @@ export function modelingPanel(online,hasMesh){
  <fieldset id="jsonPanel">
  <p>接受完整项目或局部修改指令。自然语言需求请发给外部 Agent。</p>
  <div class="row"><button type="button" id="sourceEdit">编辑当前项目</button><button type="button" id="copyScene">复制当前项目</button><button type="button" id="example">JSON 示例</button></div>
+ <div class="row"><button type="button" id="diagnoseScene">检查当前项目</button><button type="button" id="lastDiagnostics">上次导入报告</button></div>
  <textarea spellcheck="false" id="payload" aria-label="项目 JSON" placeholder="粘贴项目 JSON 或修改指令"></textarea>
  </fieldset>
  <div id="modelStatus" role="status"></div>
@@ -102,14 +106,4 @@ export function readPreset(){
  }
  if(d.inlet&&d.inlet===d.outlet)throw Error('请为进水和出水选择不同的位置')
  return d
-}
-
-export function parseProject(text){
- const raw=text.trim().replace(/^```(?:json)?\s*|\s*```$/gi,'')
- if(!raw.startsWith('{'))throw Error('请粘贴 JSON 对象。需要自然语言建模时，请先查看「外部 Agent」。')
- let a
- try{a=JSON.parse(raw)}catch{throw Error('JSON 格式有误，请检查引号、逗号和括号。')}
- if(!['scene','template','domain','settings','design','ops','values','measurements','controls','ui','name'].some(k=>Object.hasOwn(a,k)))
-   throw Error('没有找到项目或修改指令，请参考 JSON 示例。')
- return a
 }

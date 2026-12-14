@@ -33,6 +33,12 @@ export function raster(o,g){
  geo.dispose()
  return result
 }
+function gridError(message,port){
+ const error=new Error(message)
+ if(port)error.portId=port.id
+ throw error
+}
+export const sprayWarning='喷孔小于两格，近场流速仅供参考'
 export function grid(s){
  const {shape,size:[l,h,w],level}=s.domain
  const pitch=Math.max(l,level,w)/s.settings.resolution
@@ -83,7 +89,7 @@ export function grid(s){
    let nearest=1e20,group=-1
    const list=[]
    const [X,Y,Z]=o.position
-   if(X<0||Y<0||Z<0||X>l||Y>level||Z>w)throw Error(o.name+' 中心必须在水内或边界上')
+   if(X<0||Y<0||Z<0||X>l||Y>level||Z>w)gridError(o.name+' 中心必须在水内或边界上',o)
    for(const i of cells){
      const u=(i%sx-.5)*step[0]-X,v=((i/sy|0)-.5)*step[1]-Y,w=((i%sy/sx|0)-.5)*step[2]-Z
      const d=u*u+v*v+w*w,t=u*dir[0]+v*dir[1]+w*dir[2]
@@ -92,9 +98,9 @@ export function grid(s){
      if(weight>0)list.push([i,weight])
    }
    const active=list.filter(([i])=>component[i]===group+1)
-   if(!active.length||Math.sqrt(nearest)>Math.max(stepMax*1.3,r))throw Error(o.name+' 被阻挡或不在流体区')
+   if(!active.length||Math.sqrt(nearest)>Math.max(stepMax*1.3,r))gridError(o.name+' 被阻挡或不在流体区',o)
    if(o.spray&&o.diameter<stepMax*1.9){
-     const message='喷孔小于两格，近场流速仅供参考'
+     const message=sprayWarning
      if(!warnings.includes(message))warnings.push(message)
    }else if(o.diameter<stepMax*1.9)warnings.push(o.name+' 管径小于两格，局部射流将被展宽')
    const reg=regions[group]
@@ -103,7 +109,7 @@ export function grid(s){
    ports.push({o,active,dir,r,wid,depth,reg})
  }
  for(const reg of regions){
-   if(!reg.in!==!reg.out)throw Error('每个连通水域都须同时有进水和出水。仅推动缸内水流请使用造流泵。')
+   if(!reg.in!==!reg.out)gridError('每个连通水域都须同时有进水和出水。请检查隔板、开口与水位。仅推动缸内水流请使用造流泵。',ports.find(p=>p.reg===reg&&p.o.type!=='pump')?.o)
    if(Math.abs(reg.in-reg.out)>.0001)warnings.push('固定水量模式已按比例将出水调整到 '+reg.in+' L/h')
  }
  let maxSpeed=0

@@ -48,7 +48,7 @@ controls 数组中的每个数字控件声明 id、label、unit、可选 min 与
 
 目标 scope 默认 object，另支持 domain、settings、measurement。对象和测量需要 id。field 支持位置、尺寸、角度分量如 position.1，或 flow、diameter、spray.holes、drag、level、frequency、keyframes.1.ax、width 等。使用 values 发送增量可以联动全部目标。直接用 ops 改对象只修改指定字段，需自行维护约束。改变几何时检查断面是否仍覆盖通道。
 
-ui.title、hint、seconds 定义参数区标题、说明和定时按钮。ui.camera 可给相机方向，display 取 lines、particles、slice、off，locate 可取 max 或 min。ui.profile 的 z 区间指定沿前后方向平均的范围，name 是按钮标题，labels 中提供 x 与 text 用作顶部标注，另给 y 则为水域内标注。ui.referenceFlow 只用于所有断面串联的场景，填入参考水口 ID。分支结构不要启用串联流量校验。
+ui.title、hint、seconds 定义参数区标题、说明和定时按钮。ui.camera 可给相机方向，display 取 lines、particles、slice、off，locate 可取 max 或 min。ui.profile.z 必须是恰好两个有限数字组成的递增数组 [起点, 终点]，单位 cm，表示沿前后方向取平均的范围。区间须与水域相交，name 是按钮标题，labels 中提供 x 与 text 用作顶部标注，另给 y 则为水域内标注。ui.referenceFlow 只用于所有断面串联的场景，填入参考水口 ID。分支结构不要启用串联流量校验。
 
 ### 运动
 
@@ -73,3 +73,22 @@ console.log(FlowLab.sample([12,10,6]))
 ```
 
 新增结构只需生成项目 JSON，再导入或用 flow_publish 发布。无需加入内置菜单或修改 HTML。项目参考数据在 studio/projects，旧版 rear、photo 标记只用作一次性兼容迁移。内置整机参照和早期 NO₃ 回放保留旧功能。
+
+## 导入诊断与修复
+
+[完整项目 Schema](dist/project.schema.json) 采用 JSON Schema 2020-12。它描述完整场景，允许额外的扩展字段。命令行、MCP 或网页中的局部指令先展开为场景再检查。额外字段未必会参与计算。对象引用、区间顺序、连通性与实际体素覆盖由运行时复核。
+
+```bash
+node dist/agent.mjs schema --json
+node dist/agent.mjs diagnose draft.json
+node dist/agent.mjs repair draft.json candidate.json
+node dist/agent.mjs diagnose candidate.json
+node dist/agent.mjs validate candidate.json
+node dist/agent.mjs run candidate.json - 0.2
+```
+
+- `diagnose` 不发布、不更改文件。支持用 `-` 从标准输入读取。退出码 0 对应 `ok`，可带警告。退出码 2 对应 `review`，有待确认的可选修复。退出码 1 表示 `blocked` 或命令执行失败。文件读取失败等运行错误见标准错误流。
+- 报告的 `issues` 逐条提供 `severity`、`code`、`path`、`message`，适用时附 `id`、`actual`、`suggested` 或 `action`。路径按 JSON Pointer 定位展开后的项目，`/` 表示整个请求。长内容仅给摘要。`summary` 是候选场景的网格和流量检查结果，未进行时间推进。
+- 显式执行 `repair` 会把全部建议写到新文件，包含归一化后的默认字段。若需要放弃有端点歧义的剖面，可追加 `--omit-profile`。原文件和已有目标文件不会被覆盖。阻断错误不能自动修复。输出报告保留修复前的状态，`saved` 和 `rechecked` 表示写入结果及复查状态。请核对被省略的可选项。
+- 单独使用通用 ZIP 时，解压后把命令中的 `dist/agent.mjs` 换成 `agent.mjs`。独立包不含工作台 HTML，`page` 需在完整工程中运行。只有网页导出的项目包带 `current.json`。
+- 浏览器调用 `FlowLab.diagnose(input)` 可检查文本、完整项目或修改指令。不传参数时检查当前项目。`FlowLab.apply` 不自动接受修复，失败时可读取异常的 `diagnostics`。MCP 使用 `flow_diagnose`，参数为 `{"scene":完整项目}`。这两类诊断均不更改当前场景。

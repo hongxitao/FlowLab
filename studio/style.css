@@ -97,3 +97,17 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
 #modeling textarea{margin-top:14px}
 #modelStatus:not(:empty){margin-top:12px;color:var(--green)}
 @media(max-width:500px){#presetFields{grid-template-columns:repeat(2,minmax(0,1fr))}.modelModes button{font-size:12px}}
+
+.importReview{overflow-wrap:anywhere}
+.importReview .foot{flex-wrap:wrap;padding:12px 14px}
+.importReview article{max-height:calc(88dvh - 174px)}
+.importReview .diagnostic{border-left:3px solid #8fa6b3;background:#f2f6f8;padding:10px 13px;border-radius:6px;margin:11px 0;line-height:1.7}
+.importReview .diagnostic.repair{border-color:#098d7a;background:#ecf8f5}
+.importReview .diagnostic.error{border-color:#b44925;background:#fff4ea}
+.importReview .diagnostic code{display:block;margin:6px 0;color:#123d4d;white-space:pre-wrap}
+.importReview .reviewHint{font-size:12px;color:var(--sub)}
+.importReview .row button,#modeling #agentKit{background:var(--mint);color:#006d5c}
+@media(max-width:440px){.importReview .foot button{min-width:0;padding:0 7px;font-size:12px}}
+
+.reviewStats{display:flex;gap:6px 14px;flex-wrap:wrap;margin:8px 0 12px;font-size:12px}
+.reviewStats span{white-space:nowrap}

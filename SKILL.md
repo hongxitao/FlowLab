@@ -17,6 +17,8 @@ description: 在 FlowLab 中替用户搭建可编辑三维水域、进排水和�
 
 ```bash
 node dist/agent.mjs schema
+node dist/agent.mjs schema --json
+node dist/agent.mjs diagnose studio/examples/freeform.json
 node dist/agent.mjs template tank
 node dist/agent.mjs validate studio/examples/freeform.json
 node dist/agent.mjs build studio/examples/two-inlets.json aquarium.json
@@ -26,6 +28,7 @@ node dist/agent.mjs publish aquarium.json
 node dist/agent.mjs get
 ```
 
+- 先用 diagnose 检查项目，退出码 2 表示需核对可选修复，1 表示阻断或运行错误。可用 `node dist/agent.mjs repair draft.json candidate.json` 另存待核对的副本，严禁用删改实体或水口规避检查。核对 issues 和设计意图后再诊断、验证并短试算。不能运行时标明未验证。见 PROJECTS.md 的「导入诊断与修复」。
 - build 输出标准化的完整场景 JSON。validate 和 build 只检查网格与边界，time=0 的速度和散度不是计算结果。run 会从静水启动，最后一列参数是秒数。只需要指标时用 - 代替 CSV 输出路径。输出体积 L、网格、步数、流速 cm/s、低速体积百分数、散度残差、有效流量、测点和警告。
 - page 将场景打包进独立可编辑 HTML，打开后自动求解。对用户交付此文件和完整场景 JSON。publish 更新同目录的本地网页，get 读取发布的场景。未发布时默认使用 tank。请在用户希望更新工作台时使用 publish。
 - 网格转换示例为 `node dist/agent.mjs mesh cavity.stl cavity.json 0.1`。最后是原始单位到 cm 的倍数。此命令将封闭液体内腔居中作为自定义水域。若输入的是固体，请将输出的 objects[0] 放到目标项目，改 role 为 solid，重新设定 position 和唯一 id。支持 STL、OBJ，GLB 建议通过浏览器导入。Blender 原件需先导出三角网格。
@@ -67,9 +70,9 @@ node dist/agent.mjs get
 {"mcpServers":{"flowlab":{"command":"node","args":["C:/Projects/FlowLab/dist/agent.mjs","mcp"]}}}
 ```
 
-标准输入输出 MCP 工具为 flow_schema、flow_get、flow_simulate、flow_publish。参数是上面的构建指令对象。flow_get 可以生成并返回场景，flow_simulate 可加 seconds，默认 3 秒，返回计算指标，flow_publish 验证并发布项目。MCP 不直接接收任意主机文件路径。大网格先用 CLI 转换。网页手动编辑只保存在浏览器中，若需当前手动改动请用导出的项目 JSON 或浏览器 API。
+标准输入输出 MCP 工具为 flow_schema、flow_diagnose、flow_get、flow_simulate、flow_publish。参数是上面的构建指令对象。flow_diagnose 可用 scene 传入完整项目并获取结构化报告。flow_get 可以生成并返回场景，flow_simulate 可加 seconds，默认 3 秒，返回计算指标，flow_publish 验证并发布项目。MCP 不直接接收任意主机文件路径。大网格先用 CLI 转换。网页手动编辑只保存在浏览器中，若需当前手动改动请用导出的项目 JSON 或浏览器 API。
 
-网页加载后可调用 `window.FlowLab.schema()`、`getScene()`、`apply(request)`、`await run(5)`、`report()`、`field()`、`pause()` 和 `setDisplay('lines'|'particles'|'slice'|'off')`。这些方法均属于 window.FlowLab。field() 返回 CSV 字符串。可用 `window.FlowLab.apply({ops:[{op:'set',id:'in',patch:{flow:1600}}]})` 做局部修改。
+网页加载后可调用 `window.FlowLab.schema()`、`getScene()`、`diagnose(request)`、`apply(request)`、`await run(5)`、`report()`、`field()`、`pause()` 和 `setDisplay('lines'|'particles'|'slice'|'off')`。这些方法均属于 window.FlowLab。field() 返回 CSV 字符串。可用 `window.FlowLab.apply({ops:[{op:'set',id:'in',patch:{flow:1600}}]})` 做局部修改。
 
 ## 验证与交付
 

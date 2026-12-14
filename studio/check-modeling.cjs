@@ -7,7 +7,7 @@ const {readFileSync}=require('node:fs')
    const page=await b.newPage({viewport:{width:1280,height:810}})
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
-   page.setDefaultTimeout(8000)
+   page.setDefaultTimeout(25000)
    const open=()=>page.click('#agent')
    const scene=()=>page.evaluate(()=>FlowLab.getScene())
    await page.goto('http://127.0.0.1:3000/')

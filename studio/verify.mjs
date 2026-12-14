@@ -33,7 +33,7 @@ node(['mesh',f,join(work,'test.json'),'10'])
 assert.ok(Math.abs(run(JSON.parse(readFileSync(join(work,'test.json'))),0).volumeL-1/6)<.01)
 const lines=[['initialize',{protocolVersion:'2025-03-26'}],['tools/list',{}],['tools/call',{name:'flow_publish',arguments:tank}],['tools/call',{name:'flow_get',arguments:{}}],['tools/call',{name:'flow_simulate',arguments:{seconds:3}}]]
 const answers=node(['mcp'],lines.map(([method,params],id)=>JSON.stringify({jsonrpc:'2.0',method,params,id})).join('\n')+'\n').trim().split('\n').map(l=>JSON.parse(l).result)
-assert.equal(answers[1].tools.length,4)
+assert.ok(answers[1].tools.some(t=>t.name==='flow_diagnose'))
 assert.equal(JSON.parse(answers[3].content[0].text).objects.length,4)
 assert.equal(JSON.parse(answers[4].content[0].text).meanCms,flow.meanCms)
 console.log('Stationary, occupancy, port balance, direction, connectivity, Boolean cutout, mesh import, CLI and MCP passed.')

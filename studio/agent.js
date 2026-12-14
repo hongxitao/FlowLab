@@ -1,3 +1,5 @@
+import {inspectProject,parseInput} from './diagnostics.js'
+import {projectSchema} from './schema.js'
 import {existsSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {resolve,dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -11,9 +13,10 @@ const live=join(home,'agent-scene.json')
 const read=f=>JSON.parse(readFileSync(f,'utf8'))
 const currentScene=()=>existsSync(live)?read(live).scene||template():template()
 function apply(a){
+ if(a.action==='diagnose'){const {action,...input}=a;return inspectProject(input,currentScene()).report}
  if(a.design||a.description){a.scene=layout(a.design||fromText(a.description));delete a.template}
 
- if(a.action==='schema')return {...apiDoc,example:template('channel')}
+ if(a.action==='schema')return {...apiDoc,projectSchema,example:template('channel')}
  let s=edit(a.scene||(!a.template?(currentScene()):null),a)
  if(a.action==='get')return s
  const r=run(s,a.seconds??(a.action==='simulate'?3:0))
@@ -27,7 +30,7 @@ function apply(a){
 const [cmd,input,outfile,seconds]=process.argv.slice(2)
 const print=x=>console.log(JSON.stringify(x))
 if(cmd==='mcp'){
- const tools=['schema','get','simulate','publish'].map(action=>({name:'flow_'+action,description:({schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
+ const tools=['schema','get','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
  for await(const line of createInterface({input:process.stdin})){
    let m
    try{
@@ -45,7 +48,25 @@ if(cmd==='mcp'){
    }catch(e){print({jsonrpc:'2.0',id:m?.id??null,result:{isError:true,content:[{type:'text',text:e.message}]}})}
  }
 }else try{
- if(cmd==='schema'||!cmd)print(apply({action:'schema'}))
+ if(cmd==='schema'||!cmd)print(input==='--json'?projectSchema:apply({action:'schema'}))
+ else if(cmd==='diagnose'||cmd==='repair'){
+   const raw=readFileSync(input==='-'?0:input,'utf8')
+   const {report,candidate,alternative}=inspectProject(raw,currentScene())
+   if(cmd==='repair'&&candidate){
+     if(!outfile||outfile.startsWith('--'))throw Error('请指定新的项目 JSON 输出路径')
+     if(process.argv[5]&&process.argv[5]!=='--omit-profile')throw Error('无法识别的修复选项')
+     if(process.argv[5]==='--omit-profile'&&alternative){
+       delete candidate.ui.profile
+       report.profileOmitted=true
+     }
+     const checked=inspectProject(candidate)
+     if(checked.report.status!=='ok')throw Error('修复后未通过复查，已停止写入')
+     writeFileSync(outfile,JSON.stringify(candidate,null,2)+'\n',{flag:'wx'})
+     report.saved=outfile
+     report.rechecked=checked.report.status
+   }else if(report.status!=='ok')process.exitCode=report.status==='review'?2:1
+   print(report)
+ }
  else if(cmd==='template')print(template(input))
  else if(cmd==='get')print(currentScene())
  else if(cmd==='mesh'){
@@ -60,8 +81,16 @@ if(cmd==='mcp'){
    print({size:scaled,faces:vertices.length/9})
  }
  else{
-   if(!['build','validate','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, page, build, run, validate, publish, get, mcp')
-   const a=read(input==='-'?0:input)
+   if(!['build','validate','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, diagnose, repair, page, build, run, validate, publish, get, mcp')
+   const raw=readFileSync(input==='-'?0:input,'utf8')
+   if(cmd==='validate'){
+     const {report}=inspectProject(raw,currentScene())
+     if(report.status!=='ok'){
+       process.exitCode=report.status==='review'?2:1
+       throw Error(JSON.stringify(report))
+     }
+   }
+   const a=parseInput(raw)
    const r=apply({...((a.version||(a.domain&&a.objects))?{scene:a}:a),action:cmd,seconds:cmd==='run'?Number(seconds??a.seconds??3):0})
    if(cmd==='page'){
      if(!outfile||resolve(outfile)===join(home,'index.html'))throw Error('请选择新的 HTML 文件名')
@@ -73,4 +102,4 @@ if(cmd==='mcp'){
    if(cmd==='run'&&outfile&&outfile!=='-')writeFileSync(outfile,csv(r.field.g,r.field.wet,r.field.data))
    print(cmd==='build'&&!outfile?r.scene:r.report)
  }
-}catch(e){console.error(e.message);process.exitCode=1}
+}catch(e){console.error(e.message);process.exitCode??=1}

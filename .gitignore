@@ -14,6 +14,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.zip
+!/dist/FlowLab-Agent-Kit.zip
 
 # Live agent state and per-run exports
 /dist/agent-scene.json*

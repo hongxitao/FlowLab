@@ -10,10 +10,18 @@ export function transport(config,grid,planes,faces,time,replay=false){
  const plane=entry&&planes.find(p=>p.id===entry)
  if(entry&&!plane)throw Error('请选择有效的入滤断面')
  const gate=new Set(plane?.faces)
- const sinks=new Uint8Array(M),sources=[]
- if(hydraulic.flowLh>0)for(const {o,active} of ports){
-   if(o.type==='outlet')for(const [i] of active)sinks[i]=1
-   if(o.type==='inlet'&&o.id===returnId)sources.push(active.reduce((a,b)=>a[1]>b[1]?a:b)[0])
+ const sinks=new Uint16Array(M),sources=[],routes=[null],loops=new Map()
+ for(const loop of grid.loops){
+   loops.set(loop.intake,routes.length+1)
+   routes.push({...loop,targets:[]})
+ }
+ if(hydraulic.flowLh>0||hydraulic.mode==='reference')for(const {o,active} of ports){
+   if(o.type==='outlet')for(const [i] of active)sinks[i]=loops.get(o.id)||1
+   if(o.type==='inlet'){
+     const target=active.reduce((a,b)=>a[1]>b[1]?a:b)[0]
+     if(o.id===returnId)sources.push(target)
+     for(const loop of routes)if(loop?.returnId===o.id)loop.targets.push(target)
+   }
  }
  if(returnId&&hydraulic.flowLh>0&&!sources.length)throw Error('回水口未启用')
  const random=rnd(seed),pool=[]
@@ -32,7 +40,7 @@ export function transport(config,grid,planes,faces,time,replay=false){
  const jumps=new Uint8Array(frames*count)
  const deposits=new Map(),byMedia=Object.fromEntries(filters.map(({o})=>[o.id,0]))
  const results={fieldSeconds:time,seconds,count,seed,entered:0,captured:0,exited:0,returned:0,
-   settled:0,moving:0,byMedia,heatmap:[]}
+   settled:0,moving:0,byMedia,heatmap:[],...(loops.size?{virtualCaptured:0}:{})}
  const v=[0,0,0],delta=[0,0,0]
  let firstSum=0,work=0
  for(let n=0;n<count;n++){
@@ -55,9 +63,13 @@ export function transport(config,grid,planes,faces,time,replay=false){
      if(++work>18000000)throw Error('追踪超过工作量上限，请减少颗粒数量或缩短时长')
      if(sinks[id]){
        if(!plane)enter()
-       if(!sources.length){state=3;results.exited++;break}
+       const route=routes[sinks[id]-1],targets=route?.targets??sources
+       if(route?.capturePct&&draw()*100<route.capturePct){
+         results.captured++;results.virtualCaptured++;state=2;break
+       }
+       if(!targets.length){state=3;results.exited++;break}
        if(index<frames)jumps[index*count+n]=1
-       id=sources[Math.floor(draw()*sources.length)]
+       id=targets[Math.floor(draw()*targets.length)]
        if(sinks[id])throw Error('回水口与吸水区域重叠')
        const q=center(g,id)
        for(let k=0;k<3;k++)p[k]=q[k]

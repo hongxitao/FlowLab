@@ -9,8 +9,8 @@ const id={type:'string',pattern:'^[a-zA-Z0-9_.-]{1,64}$'}
 const vec=list(number,3),size=list(positive,3)
 const when=(type,...required)=>({if:{properties:{type:{const:type}},required:['type']},then:{required}})
 const target=obj({
- scope:{enum:['object','domain','settings','measurement']},id,
- field:{type:'string',pattern:'^(flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
+ scope:{enum:['object','domain','settings','measurement','link']},id,
+ field:{type:'string',pattern:'^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
  scale:{type:'number',not:{const:0}},offset:number
 },['field'])
 const enabled={name:text,disabled:bool,hidden:bool,id}
@@ -31,7 +31,7 @@ const measure=obj({...enabled,type:{enum:['flowSection','speedRegion']},center:v
 },['type','center'])
 measure.allOf=[when('flowSection','normal','width','height'),when('speedRegion','size')]
 const settings=obj({
- resolution:range(16,90),motion:{enum:['none','rotary','x','z','orbit','timeline']},
+ surface:{enum:['auto','fixed','wave']},resolution:range(16,90),motion:{enum:['none','rotary','x','z','orbit','timeline']},
  frequency:range(0,20),angle:range(0,90),radius:range(0,200),amplitude:range(0,200),duration:range(0,600),
  coarse:bool,loop:bool,keyframes:list(obj({time:{type:'number',minimum:0},ax:number,az:number,omega:number,alpha:number},['time']),2,5000)
 })
@@ -46,6 +46,15 @@ export const projectSchema={
  description:'完整项目，厘米、秒、度、L/h。原点在左后下，X 向右、Y 向上、Z 向前。位置是中心，尺寸为长、高、宽。引用、连通性和几何约束另用 diagnose 检查。',
  ...obj({version:{const:1},name:text,
    domain:obj({shape:{enum:['box','cylinder','custom']},size:list(range(.01,1e5),3),level:range(.001,1e5)},['shape','size','level']),
+   water:obj({
+     preset:{enum:['loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),stopAt:range(0,3600),restartAt:range(0,3600),
+     area:positive,flow:range(0,1e7),capturePct:range(0,100),cutoff:number,base:number,sumpArea:positive,sumpHeight:positive,sumpLevel:number,
+     uDiameter:positive,boxArea:positive,retention:number,mouth:number,diameter:positive,width:positive,crest:number,primed:bool,breakLevel:number,returnDiameter:range(0,500),
+     tanks:list(obj({id,name:text,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),
+     links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,
+       flow:number,cutoff:number,cd:number,area:positive,sill:number,height:positive,width:positive,crest:number,limitArea:positive,wetBoth:bool,
+       capturePct:number,primed:bool,media:list(id,0,32)},['id','type']),0,80)
+   },['preset']),
    hydraulics:obj({curve:list(list(range(0,1e6),2),2,32),staticHead:range(0,1e5),pipeHead:range(0,1e5)},['curve']),
    tracking:obj({count:range(1,3000,'integer'),seconds:range(.1,300),seed:range(0,2147483647,'integer'),release:{enum:['volume','point','bottom']},center:vec,size,settling:range(0,50),lift:range(0,100),entry:text,returnId:text}),
    objects:list(ref('geometry'),0,350),settings:ref('settings'),measurements:list(ref('measure'),0,100),

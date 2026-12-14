@@ -1,3 +1,4 @@
+import {reference} from './water.js'
 import {operatingPoint,resistance} from './filtration.js'
 import {Matrix4,Quaternion} from 'three'
 import {geometry,vec,rotation,clamp,isPort,direction,meshType,outlets} from './model.js'
@@ -89,9 +90,15 @@ export function grid(s){
  if(s.tracking?.entry&&!s.measurements.some(m=>!m.disabled&&m.type==='flowSection'&&m.id===s.tracking.entry))throw Error('tracking.entry 应引用启用的入滤断面')
  if(s.tracking?.returnId&&!s.objects.some(o=>o.type==='inlet'&&!o.disabled&&o.id===s.tracking.returnId))throw Error('tracking.returnId 应引用启用的回水口')
  if(s.tracking?.release==='point'&&!wet[cellAt(g,s.tracking.center)])throw Error('tracking.center 投放点不在水域内')
- const hydraulic=operatingPoint(s,filters)
- if(s.hydraulics&&regions.filter(r=>r.count>1).length>1)throw Error('泵曲线只支持单一连通循环水域')
- if(s.hydraulics&&!hydraulic.flowLh)warnings.push('泵扬程不足，循环停止')
+ const ref=reference(s)
+ const objects=ref?s.objects.map(o=>ref.rates.has(o.id)?{...o,flow:ref.rates.get(o.id)}:o):s.objects
+ const hydraulic=operatingPoint(ref?{objects}:s,filters)
+ if(ref){
+   hydraulic.mode='reference'
+   warnings.push('三维流场取初始水位和流量。分仓变化与断电请看「水位」。')
+ }
+ if(!ref&&s.hydraulics&&regions.filter(r=>r.count>1).length>1)throw Error('泵曲线只支持单一连通循环水域')
+ if(!ref&&s.hydraulics&&!hydraulic.flowLh)warnings.push('泵扬程不足，循环停止')
  const ports=[],src=new Float64Array(M),jets=new Float64Array(M*4)
  const stepMax=Math.max(...step)
  for(const o of s.objects.filter(o=>o.type==='plant'&&o.drag&&!o.disabled)){
@@ -103,7 +110,7 @@ export function grid(s){
      if(norm<1)jets[4*i]=Math.max(jets[4*i],o.drag*(1-norm*norm))
    }
  }
- for(const o of s.objects.filter(o=>isPort(o)&&!o.disabled&&o.flow).flatMap(o=>outlets(o,level))){
+ for(const o of objects.filter(o=>isPort(o)&&!o.disabled&&o.flow).flatMap(o=>outlets(o,level))){
    const dir=direction(o),r=o.diameter/2,wid=Math.max(r,stepMax*1.06),depth=Math.max(r*.82,stepMax*1.25)
    let nearest=1e20,group=-1
    const list=[]
@@ -127,14 +134,26 @@ export function grid(s){
    if(o.type==='outlet')reg.out+=o.flow
    ports.push({o,active,dir,r,wid,depth,reg})
  }
- for(const reg of regions){
+ const separate=s.water?.preset==='ports'||s.water?.preset==='custom'
+ for(const [idx,reg] of regions.entries()){
+   if(separate){
+     // Linearized storage flux on the initial surface keeps the reference
+     // projection compatible without rescaling any of the physical ports.
+     if(Math.abs(reg.in-reg.out)>1e-8){
+       const top=cells.filter(i=>component[i]===idx+1&&i>=ny*sy)
+       if(!top.length)throw Error('独立水口所在水域未接触顶部水面')
+       for(const i of top)src[i]+=(reg.out-reg.in)/(3.6*vol*top.length)
+       warnings.push('初始三维参考场在顶部均摊储水通量，进出水口保留设定流量')
+     }
+     continue
+   }
    if(!reg.in!==!reg.out)gridError('每个连通水域都须同时有进水和出水。请检查隔板、开口与水位。仅推动缸内水流请使用造流泵。',ports.find(p=>p.reg===reg&&p.o.type!=='pump')?.o)
    if(Math.abs(reg.in-reg.out)>.0001)warnings.push('固定水量模式已按比例将出水调整到 '+reg.in+' L/h')
  }
  let maxSpeed=0
  const actual=[]
  for(const {o,active,dir,r,wid,depth,reg} of ports){
-   const out=o.type==='outlet',Q=o.flow*(out?reg.in/reg.out:1)*(o.type==='pump'||!s.hydraulics?1:hydraulic.flowLh/hydraulic.ratedLh)
+   const out=o.type==='outlet',Q=o.flow*(out&&!separate?reg.in/reg.out:1)*(ref||o.type==='pump'||!s.hydraulics?1:hydraulic.flowLh/hydraulic.ratedLh)
    const sum=active.reduce((a,b)=>a+b[1],0),speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(r,wid)):wid))
    maxSpeed=Math.max(maxSpeed,speed)
    const prior=actual.find(a=>a.id===o.id)
@@ -149,7 +168,7 @@ export function grid(s){
  }
  if(regions.length>1)warnings.push('检测到 '+regions.length+' 个互不连通的水域')
  if(s.settings.motion!=='none'&&s.settings.motion==='rotary'&&s.settings.radius===0)warnings.push('偏心半径为零，仅自转')
- return {g,wet,cells,src,jets,maxSpeed,filters,layer,hydraulic,ports,actual,warnings,volume:vol*cells.length/1000}
+ return {g,wet,cells,src,jets,maxSpeed,filters,layer,hydraulic,loops:ref?.loops||[],ports,actual,warnings,volume:vol*cells.length/1000}
 }
 export function cellAt(g,p){
  let [x,y,z]=p.map((v,i)=>Math.floor(v/g.step[i])+1)

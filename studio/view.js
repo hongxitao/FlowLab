@@ -1,3 +1,4 @@
+import {waves} from './water.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js'
@@ -454,7 +455,7 @@ export class View{
    this.cap=Math.max(.01,Math.ceil(r.maxCms*10)/10)
    if(this.display!=='off'&&(r.maxCms>.0001||/^[xyz]/.test(this.display)))this.mat=traceLines(this.s,meta,data,this.cap,this.flow,this.display,this.particles,Math.min(.18,dt))
    const g=meta.g
-   if(this.top&&this.s.settings.motion!=='none'){
+   if(this.top&&waves(this.s)){
      const p=this.top.geometry.attributes.position
      for(let i=0;i<p.count;i++){
        const x=Math.max(1,Math.min(g.nx,1+Math.floor((.5+p.getX(i))*g.nx))),z=Math.max(1,Math.min(g.nz,1+Math.floor((.5-p.getY(i))*g.nz)))

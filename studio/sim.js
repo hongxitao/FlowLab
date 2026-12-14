@@ -1,10 +1,11 @@
+import {waves,levels} from './water.js'
 import {transport} from './transport.js'
 import {meters,motionAt} from './project.js'
 import {grid,cellAt,center} from './grid.js'
 import {normalize} from './model.js'
 let mod
 export function simulation(scene){
- const s=normalize(scene),a=s.settings,free=a.motion!=='none'
+ const s=normalize(scene),a=s.settings,free=waves(s)
  const gridData=grid(s)
  const {g,wet,src,jets,cells,warnings,maxSpeed,volume,actual,filters,hydraulic}=gridData
  const {step,nx,ny,nz,M,sy}=g,h=Math.min(...step)
@@ -37,7 +38,7 @@ export function simulation(scene){
    const dt=Math.min(free?waveDt:.04,.56*h/Math.max(.001,peak,maxSpeed),limit)
    const t=time+.5*dt,q=t*freq
    let ax=0,az=0,alpha=0,omega=0
-   if(a.motion==='timeline'){[ax,az,alpha,omega]=motionAt(a,t)}else if(free&&(t<a.duration||!a.duration)){
+   if(a.motion==='timeline'){[ax,az,alpha,omega]=motionAt(a,t)}else if(free&&a.motion!=='none'&&(t<a.duration||!a.duration)){
      let G=a.amplitude*freq**2
      if(a.motion==='rotary'){
        const A=a.angle*Math.PI/180
@@ -109,6 +110,7 @@ export function run(s,seconds,saveTrace=false){
    if(++i>80000)throw Error('超出 80000 步，请降低精度或缩短时长')
  }
  const report=sim.result()
+ if(s.water&&seconds>0)report.water=levels(s)
  const experiment=seconds>0&&s.tracking?sim.track(s.tracking,saveTrace):null
  if(experiment)report.tracking=experiment.results
  return {report,...sim.meta,data:sim.data,replay:saveTrace?experiment:null}

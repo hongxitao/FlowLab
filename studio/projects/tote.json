@@ -1,0 +1,21 @@
+{
+  "version":1,"name":"周转箱 · 上滤停泵",
+  "domain":{"shape":"box","size":[80,45,40],"level":40},
+  "objects":[
+    {"id":"in","type":"inlet","name":"上滤回水","position":[5,38,10],"rotation":[0,0,-35],"flow":1600,"diameter":4},
+    {"id":"out","type":"outlet","name":"上水泵","position":[75,6,32],"flow":1600,"diameter":4}
+  ],
+  "water":{"preset":"custom","seconds":150,"stopAt":45,"restartAt":95,
+    "tanks":[{"id":"main","name":"主缸","area":3200,"height":45,"level":40},{"id":"box","name":"上滤箱","area":900,"height":25,"base":50,"level":12}],
+    "links":[
+      {"id":"lift","type":"pump","from":"main","to":"box","intake":"out","returnId":"in","flow":1600,"cutoff":6},
+      {"id":"overflow","type":"weir","from":"box","to":"main","width":10,"crest":10,"limitArea":7.07},
+      {"id":"reverse","type":"backflow","from":"box","to":"main","area":2,"cutoff":6}
+    ]
+  },
+  "controls":[
+    {"id":"flow","label":"上水流量","unit":"L/h","min":0,"max":10000,"targets":[{"id":"in","field":"flow"},{"id":"out","field":"flow"},{"scope":"link","id":"lift","field":"flow"}]},
+    {"id":"drain","label":"下水截面","unit":"cm²","min":0.5,"max":100,"targets":[{"id":"overflow","scope":"link","field":"limitArea"}]}
+  ],
+  "ui":{"hint":"三维视图仅显示主缸及等效循环。上方 30 × 30 cm 周转箱、停电倒流和来电在「水位」中计算。"}
+}

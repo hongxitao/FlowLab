@@ -1,3 +1,4 @@
+import {network,surfaces} from './water.js'
 import {medium,validateFilter} from './filtration.js'
 import {migrate} from './migrate.js'
 import {validateProject,applyValues,definitions} from './project.js'
@@ -9,7 +10,10 @@ import tank from './projects/tank.json' with {type:'json'}
 import no3 from './projects/no3.json' with {type:'json'}
 import split from './projects/split.json' with {type:'json'}
 import waves from './projects/waves.json' with {type:'json'}
-export const catalog={rear,mytank,filtered,split,waves,tank,no3,channel}
+import side from './projects/side.json' with {type:'json'}
+import tote from './projects/tote.json' with {type:'json'}
+import backpack from './projects/backpack.json' with {type:'json'}
+export const catalog={rear,mytank,filtered,side,tote,backpack,split,waves,tank,no3,channel}
 import * as T from 'three'
 export const types={media:'滤材',inlet:'进水口',outlet:'出水口',pump:'造流泵',rock:'造景石',plant:'水草',box:'长方体',cylinder:'圆柱',sphere:'球体',cone:'圆锥',polygon:'拉伸多边形',pipe:'管道',mesh:'导入网格',probe:'测点'}
 export const modes={solid:'实体障碍',void:'切除实体',water:'流体区',reference:'参考模型'}
@@ -90,6 +94,8 @@ export function normalize(src){
  })
  if(s.rear||s.photo||s.machine&&!s.ui)migrate(s)
  validateFilter(s)
+ check(Object.hasOwn(surfaces,a.surface??'auto'),'水面模式应为 auto、fixed 或 wave')
+ if(s.water!=null)network(s)
  return validateProject(s)
 }
 export function edit(scene,request){return normalize(compose(scene,request))}
@@ -107,6 +113,11 @@ export function compose(scene,request){
    }
  }
 
+ if(Object.hasOwn(request,'water')){
+   if(request.water===null)delete s.water
+   else s.water=clone(request.water)
+   if(!request.controls)s.controls=s.controls.filter(c=>c.targets.every(t=>t.scope!=='link'||s.water?.links?.some(q=>q.id===t.id&&Object.hasOwn(q,t.field))))
+ }
  if(request.domain)Object.assign(s.domain,request.domain)
  if(request.settings)Object.assign(s.settings,request.settings)
  for(const a of request.ops||[]){
@@ -176,7 +187,7 @@ export function fitDomain(s,newD){
  }
  s.domain=newD
 }
-export const apiDoc={version:1,...definitions,units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
+export const apiDoc={version:1,...definitions,water:'Optional {preset:loop|ports|rear|sump|siphon|backpack|custom,seconds,stopAt,restartAt}. Run levels for storage, use settings.surface auto|fixed|wave for independent 3D reference.',units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
 
 // Split one filter head into flow-conserving subgrid ports. Keep these positions
 // identical in the renderer, the streamline seeds and the projection solver.

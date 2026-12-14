@@ -43,6 +43,239 @@
         "level"
       ]
     },
+    "water": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "enum": [
+            "loop",
+            "ports",
+            "rear",
+            "sump",
+            "siphon",
+            "backpack",
+            "custom"
+          ]
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3600
+        },
+        "stopAt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "restartAt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "area": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "flow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "capturePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "cutoff": {
+          "type": "number"
+        },
+        "base": {
+          "type": "number"
+        },
+        "sumpArea": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sumpHeight": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sumpLevel": {
+          "type": "number"
+        },
+        "uDiameter": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boxArea": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "retention": {
+          "type": "number"
+        },
+        "mouth": {
+          "type": "number"
+        },
+        "diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "crest": {
+          "type": "number"
+        },
+        "primed": {
+          "type": "boolean"
+        },
+        "breakLevel": {
+          "type": "number"
+        },
+        "returnDiameter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "tanks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "area": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "base": {
+                "type": "number"
+              },
+              "level": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "area",
+              "height",
+              "level"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "type": {
+                "enum": [
+                  "fill",
+                  "drain",
+                  "loop",
+                  "pump",
+                  "opening",
+                  "weir",
+                  "siphon",
+                  "backflow"
+                ]
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "intake": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "returnId": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "flow": {
+                "type": "number"
+              },
+              "cutoff": {
+                "type": "number"
+              },
+              "cd": {
+                "type": "number"
+              },
+              "area": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "sill": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "crest": {
+                "type": "number"
+              },
+              "limitArea": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "wetBoth": {
+                "type": "boolean"
+              },
+              "capturePct": {
+                "type": "number"
+              },
+              "primed": {
+                "type": "boolean"
+              },
+              "media": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+                },
+                "minItems": 0,
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "id",
+              "type"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 80
+        }
+      },
+      "required": [
+        "preset"
+      ]
+    },
     "hydraulics": {
       "type": "object",
       "properties": {
@@ -474,6 +707,13 @@
     "settings": {
       "type": "object",
       "properties": {
+        "surface": {
+          "enum": [
+            "auto",
+            "fixed",
+            "wave"
+          ]
+        },
         "resolution": {
           "type": "number",
           "minimum": 16,
@@ -773,7 +1013,8 @@
                   "object",
                   "domain",
                   "settings",
-                  "measurement"
+                  "measurement",
+                  "link"
                 ]
               },
               "id": {
@@ -782,7 +1023,7 @@
               },
               "field": {
                 "type": "string",
-                "pattern": "^(flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
+                "pattern": "^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
               },
               "scale": {
                 "type": "number",

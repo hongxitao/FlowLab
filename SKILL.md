@@ -11,6 +11,10 @@ description: 在 FlowLab 中替用户搭建可编辑三维水域、进排水和�
 
 优先阅读 PROJECTS.md。新结构只交付完整 JSON 或项目增量，复用同一份 dist/index.html。几何、运动、控件和测量按项目定义。不要为项目新增专用网页逻辑。优先用 values 调整控件，保留联动。可用 projects/five.json 或 studio/projects/split.json 作例子。除非任务明确需要，避免修改应用源码和覆盖已有项目。
 
+## 水位与管路
+
+草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。明确告知用户水量试验和三维初始流场各自的假设。
+
 ## 无需安装依赖的命令行
 
 使用 Node.js 22 或以上。命令成功输出 JSON，失败有非零退出码。除了模板名，输入都是 JSON 文件名，也可用 - 从 stdin 读取。每条建模请求可包含场景、设置和多条操作。先读 studio/examples 中与需求相近的例子。

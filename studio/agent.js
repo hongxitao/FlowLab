@@ -1,3 +1,4 @@
+import {levels} from './water.js'
 import {inspectProject,parseInput} from './diagnostics.js'
 import {projectSchema} from './schema.js'
 import {existsSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
@@ -19,6 +20,7 @@ function apply(a){
 
  if(a.action==='schema')return {...apiDoc,projectSchema,example:template('channel')}
  let s=edit(a.scene||(!a.template?(currentScene()):null),a)
+ if(a.action==='levels')return levels(s)
  if(a.action==='get')return s
  const r=run(s,a.seconds??(a.action==='simulate'?3:0),a.action==='run'&&!!traceFile)
  if(a.action==='publish'){
@@ -31,7 +33,7 @@ function apply(a){
 const [cmd,input,outfile,seconds,traceFile]=process.argv.slice(2)
 const print=x=>console.log(JSON.stringify(x))
 if(cmd==='mcp'){
- const tools=['schema','get','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},tracking:{type:'object',description:'Frozen-field particle experiment. Use template filtered or supply count, seconds, settling, lift, center, size, entry and returnId.'},hydraulics:{type:'object',description:'Series pump curve [L/h,cm] pairs, staticHead and pipeHead in cm'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
+ const tools=['schema','get','levels','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({levels:'Simulate water storage, power loss and siphon break without running CFD; time in water.seconds',diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},water:projectSchema.properties.water,tracking:{type:'object',description:'Frozen-field particle experiment. Use template filtered or supply count, seconds, settling, lift, center, size, entry and returnId.'},hydraulics:{type:'object',description:'Series pump curve [L/h,cm] pairs, staticHead and pipeHead in cm'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
  for await(const line of createInterface({input:process.stdin})){
    let m
    try{
@@ -82,7 +84,7 @@ if(cmd==='mcp'){
    print({size:scaled,faces:vertices.length/9})
  }
  else{
-   if(!['build','validate','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, diagnose, repair, page, build, run, validate, publish, get, mcp')
+   if(!['build','validate','levels','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, diagnose, repair, page, build, levels, run, validate, publish, get, mcp')
    const raw=readFileSync(input==='-'?0:input,'utf8')
    if(cmd==='validate'){
      const {report}=inspectProject(raw,currentScene())
@@ -93,7 +95,8 @@ if(cmd==='mcp'){
    }
    const a=parseInput(raw)
    const r=apply({...((a.version||(a.domain&&a.objects))?{scene:a}:a),action:cmd,seconds:cmd==='run'?Number(seconds??a.seconds??3):0})
-   if(cmd==='page'){
+   if(cmd==='levels')print(r)
+   else if(cmd==='page'){
      if(!outfile||resolve(outfile)===join(home,'index.html'))throw Error('请选择新的 HTML 文件名')
      const html=readFileSync(join(home,'index.html'),'utf8')
      const data=JSON.stringify(r.scene).replaceAll('<','\\u003c')
@@ -106,6 +109,6 @@ if(cmd==='mcp'){
      writeFileSync(traceFile,JSON.stringify(traceExport(r.scene,r.field.replay)),{flag:'wx'})
    }
    if(cmd==='run'&&outfile&&outfile!=='-')writeFileSync(outfile,csv(r.field.g,r.field.wet,r.field.data))
-   print(cmd==='build'&&!outfile?r.scene:r.report)
+   if(cmd!=='levels')print(cmd==='build'&&!outfile?r.scene:r.report)
  }
 }catch(e){console.error(e.message);process.exitCode??=1}

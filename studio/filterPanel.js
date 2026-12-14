@@ -15,6 +15,7 @@ export function filterPanel(scene,replay,{block,hint,number,triple,act,option,ic
      '<div class="filterTotals"><span>曾入滤<b>'+r.enteredPct.toFixed(1)+'%</b></span><span>已截留<b>'+r.capturePct.toFixed(1)+'%</b></span></div>'+
      row('首次进入平均耗时',r.firstEntryMeanS==null?'—':r.firstEntryMeanS.toFixed(1)+' s')+
      row('入滤 / 曾回流',r.entered+' / '+r.returned)+row('沉积 / 仍在移动',r.settled+' / '+r.moving)+row('截留 / 排出',r.captured+' / '+r.exited)+
+     (r.virtualCaptured!=null?row('虚拟过滤截留',r.virtualCaptured+' 颗'):'')+
      Object.entries(r.byMedia).map(([id,n])=>row(esc(scene.objects.find(o=>o.id===id)?.name||id),n+' 颗')).join('')+
      '<div class="line"><button class="action" id="rewind">回放轨迹</button><b id="replayTime"></b></div><input id="scrub" aria-label="颗粒回放" type="range" min="0" max="120" value="120">'+
      '<label class="line">紫色轨迹编号<input type="number" id="follow" aria-label="紫色轨迹编号" min="0" max="'+r.count+'" value="1"></label>'+

@@ -127,34 +127,17 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
 #filter.active{color:var(--green)}
 #fixed{margin-top:6px}
 #follow{max-width:85px;padding:5px;border:1px solid var(--hair);border-radius:5px}
-/* Water storage experiment */
-.tabs #water{flex:.7;color:#067c78}
-dialog:has(#waterLab){width:min(1640px,97vw);max-width:97vw;max-height:96dvh;border-radius:13px}
-dialog:has(#waterLab) article{padding:0;max-height:none}
-#waterLab{display:grid;grid-template-columns:clamp(220px,19vw,282px) minmax(0,1fr);height:min(940px,calc(96dvh - 140px));min-height:0}
-.wlSetup,.wlReadings{padding:14px 17px;overflow:auto;scrollbar-width:thin;scrollbar-color:#c9d6db transparent;min-width:0}
-.wlSetup{border-right:1px solid var(--hair)}
-.wlSetup h4{margin:0 0 12px;font-size:14px;color:var(--ink)}
-.wlSetup label{display:block;font-size:12px;margin-bottom:10px;color:#45606a}
-.wlSetup select,.wlSetup input:not([type=checkbox]){width:100%;min-width:0;display:block;background:#f8fafb;margin-top:4px;height:32px}
-.wlSetup p,.wlHelp{font-size:12px;line-height:1.65;color:var(--sub)}
+#wlSetup #wlCollapse{display:none;margin:0;width:auto;height:24px;color:#027f71}
+#wlSetup h4{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;font-size:14px;color:var(--ink)}
+#wlSetup label{display:block;font-size:12px;margin-bottom:10px;color:#45606a}
+#wlSetup select,#wlSetup input:not([type=checkbox]){width:100%;min-width:0;display:block;background:#f8fafb;margin-top:4px;height:32px}
+#wlSetup p,.wlHelp{font-size:12px;line-height:1.65;color:var(--sub)}
 .wlGrid,.wlStats,#wlDepth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .wlGrid input::placeholder{color:#637c88}
 #wlFields .wlPrime input{width:auto;vertical-align:middle;margin:0 6px 0 0}
 #wlFields button,#wlExport{width:100%;margin-top:6px}
 #wlExpand,#wlExport,#wlStart{background:#ecf5f5;color:#147770}
 #wlJSON{height:240px}
-#wlOutput{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,22vw,340px);min-height:0}
-#wlOutput:not(:has(.wlCenter)){display:block;padding:24px}
-#wlOutput.stale{opacity:.55}
-.wlCenter{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:auto}
-.wlStage{position:relative;flex:1;min-height:235px;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,white,#ebf2f6 82%,#e0eaf0)}
-#wlModel{position:absolute;inset:41px 0 31px;overflow:hidden}
-#wlModel canvas{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
-#wlModel canvas:active{cursor:grabbing}
-.wlCamera{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:1px;background:white;padding:3px;border-radius:8px;border:1px solid #dbe5ea;z-index:3;box-shadow:0 1px 5px #344f6409}
-.wlCamera button{height:26px;padding:0 10px;font-size:12px}
-.wlCamera [aria-pressed=true]{background:var(--mint);color:#00735f}
 .wlTag{position:absolute;transform:translate(-50%,-100%);height:25px;background:#fffffff2;border:1px solid #cfdde3;box-shadow:0 2px 5px #294b6414;font-size:11px;gap:5px;border-radius:5px;padding:0 6px}
 .wlTag span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:66px}
 .wlTag b{color:var(--c)}
@@ -162,21 +145,11 @@ dialog:has(#waterLab) article{padding:0;max-height:none}
 .wlTag:after{content:"";position:absolute;top:100%;left:50%;height:6px;border-left:1px solid var(--c)}
 .wlTag.chosen{border-color:var(--c)}
 .wlTag.hot{color:#9d3815;background:#fff2e9;border-color:#ea8759;--c:#d84314!important}
-.wlLegend{position:absolute;bottom:8px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:11px;color:#526a76;align-items:center;pointer-events:none;gap:6px}
-#wlState{padding:3px 8px;border-radius:4px;background:white;color:#096c62}
-#wlState.warn{background:#fff2e7;color:#a6390d}
-.wlScrub{display:flex;gap:8px;align-items:center;border-block:1px solid var(--hair);padding:9px 14px}
-.wlScrub button,.wlScrub select{height:29px;padding:0 9px;font-size:12px}
-#wlSpeed{width:67px}
-#wlPlay{min-width:53px;background:var(--green);color:white}
-#wlRange{flex:1;min-width:0;margin:0 3px;accent-color:var(--green)}
-#wlTime{font-size:12px;text-align:right;min-width:95px}
-.wlGraph{padding:8px 15px 10px}
 .wlHeading{display:flex;justify-content:space-between;align-items:center;font-weight:600;color:var(--ink);gap:8px;font-size:13px}
 .wlHeading span{font-size:11px;color:var(--sub);font-weight:400}
-#wlChart{width:100%;height:clamp(110px,16vh,186px);display:block;fill:var(--sub);font-size:11px;touch-action:none;cursor:crosshair}
+#wlChart{width:100%;height:auto;aspect-ratio:319/140;display:block;fill:var(--sub);font-size:11px;touch-action:none;cursor:crosshair}
 #wlChart path{stroke-width:1px}
-.wlReadings{border-left:1px solid var(--hair)}
+
 #wlDepth{gap:7px;margin:9px 0 18px}
 #wlDepth button{display:block;text-align:left;height:auto;border:1px solid var(--hair);padding:7px 8px;border-radius:7px;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 #wlDepth b{display:flex;align-items:center;gap:5px;color:var(--c);font-weight:500}
@@ -194,28 +167,109 @@ dialog:has(#waterLab) article{padding:0;max-height:none}
 #wlOutput summary{cursor:pointer;color:var(--green);padding-bottom:7px}
 #wlFlow{overflow-wrap:anywhere;font-size:12px}
 #wlFlow b{white-space:nowrap}
-@media(max-width:1100px){
- #waterLab{grid-template-columns:200px minmax(0,1fr)}
- #wlOutput{grid-template-columns:minmax(0,1fr) 228px}
- .wlSetup,.wlReadings{padding:10px}
- .wlScrub{gap:4px;padding:7px}
- #wlDepth strong{font-size:14px}
+
+/* The test dashboard lives in the editor rails and uses the viewport toolbar. */
+#test{font-weight:600;background:#e6f5f2;color:#00786b;border:1px solid #b8e0d8;gap:6px;padding:0 13px}
+#test:before{content:"";width:13px;height:12px;background:currentColor;clip-path:polygon(0 44%,21% 44%,36% 0,56% 72%,70% 23%,82% 45%,100% 45%,100% 61%,76% 61%,72% 54%,55% 100%,36% 37%,30% 60%,0 60%)}
+#test:hover,#test.active{background:#057e6f;color:white;border-color:#057e6f}
+#notice{max-height:92px;overflow:auto;white-space:normal;font-size:12px}
+.testing #notice,.testing #modes,.testing #viewBar,.testing #machine,.testing #cut,.testing #legend,.testing #display,.testing #speedPin,.testing .anchor,.testing .playback>i,.testing #left .library{display:none!important}
+.testing #left>.head{height:43px;font-size:13px;background:#f9fbfc;border-top:1px solid var(--hair)}
+.testing #tree{min-height:86px}
+.testing .top.overlay{justify-content:flex-end}
+.testing #right .tabs button.active:not(#water){color:inherit;font-weight:500}
+.testing #right .tabs button.active:not(#water):after{display:none}
+#wlSetup,#wlOutput{padding:14px;flex:1;min-width:0;overflow:auto;color:#415767;font-size:13px;overflow-wrap:anywhere}
+#wlSetup{flex:0 1 auto;max-height:76%;padding:16px}
+#wlSetup button{width:100%;font-size:12px;margin-top:6px}
+#wlSetup #wlRun{font-size:13px}
+@media(min-height:650px){
+ #wlSetup{scroll-padding-bottom:96px}
+ .wlActions{position:sticky;bottom:-1px;background:white;padding-bottom:5px;z-index:1}
+}
+#wlSetup #wlApply,#wlOutage{background:#e7f5f2;color:#007160}
+#wlSetup summary{cursor:pointer;font-size:12px;padding:10px 0 5px}
+#wlSetup details p{margin:6px 0 9px}
+#wlSetup #wlError{color:#b6491f;margin:6px 0 0}
+#wlSetup #wlError:empty{display:none}
+#wlSetup #wlJSON{width:100%;height:155px;background:#f7f9fb;border:1px solid #cedbe1;resize:vertical;border-radius:6px;padding:8px;font:12px/1.5 monospace}
+#wlFields label.wlPrime{display:flex;align-items:center;margin-top:6px}
+#wlFields .wlPrime input{width:14px}
+#wlOutput.stale{opacity:.65}
+#wlOutput .wlHeading{font-size:13px}
+#wlOutput #wlState{background:#e5f5f2;color:#007668;border-radius:12px;padding:2px 7px}
+#wlOutput #wlState.warn{color:#b1420e;background:#fff0df}
+#wlOutput .wlStats{margin:10px 0 14px;padding:8px 10px;background:#f0f7f9;color:#234355}
+#wlOutput .wlStats b{font-size:15px}
+#wlOutput .wlEvents .early{background:#fff8e4;color:#895a07}
+#wlOutput .wlEvents b{min-width:47px}
+#wlOutput .wlEvents button{font-size:11px;min-height:28px;padding:4px 7px;gap:4px}
+#wlOutput .wlEvents .current{border:1px solid currentColor}
+.wlGraph{margin:0 0 12px}
+#wlChart{margin-top:4px}
+#wlFlow .line{font-size:11px;margin:6px 0;flex-wrap:wrap;gap:5px}
+#wlDepth button{padding:6px}
+#wlDepth strong{font-size:14px}
+#wlOutput .wlHelp{font-size:11px;line-height:1.6}
+#wlTools{position:absolute;left:17px;top:17px;display:flex;align-items:center;z-index:3;gap:1px}
+#wlTools button{width:auto;padding:0 8px;font-size:12px}
+#wlTools [aria-pressed=true]{background:var(--mint);color:#00735f}
+#wlExit{color:#00735f;font-weight:600}
+#wlWarnings{position:absolute;bottom:91px;left:50%;transform:translateX(-50%);background:#fff6df;border:1px solid #f3d298;border-radius:8px;box-shadow:0 3px 12px #35433110;padding:8px 14px;color:#905306;font-size:13px;font-weight:600;width:max-content;max-width:86%;max-height:88px;overflow:auto;z-index:3}
+#wlWarnings:before{content:"!";display:inline-block;border-radius:50%;color:white;background:#c68413;font:bold 12px/17px Arial;width:17px;text-align:center;margin-right:7px}
+#wlWarnings.critical{background:#fff1ea;border-color:#efb69d;color:#a8390a}
+#wlWarnings.critical:before{background:#cf461a}
+#wlInfo{position:absolute;top:69px;left:20px;font-size:11px;color:#55717d;pointer-events:none}
+.wlTag.caution{border-color:#eaaa33;background:#fffcf2}
+.testing .playback{width:min(610px,96%)}
+.testing #wlRange{width:auto;min-width:32px;flex:1}
+.testing #timer{font-size:13px;min-width:95px}
+.testing #speed{width:63px}
+.testing #viewport .wlTag{z-index:1}
+.testing #angles{position:relative;z-index:3}
+@media(max-width:1140px){
+ #wlTools{left:9px}
+ #wlTools button{padding:0 5px}
+ .testing #angles button{width:26px}
+ #wlOutput,#wlSetup{padding:9px}
+ #wlSetup label{font-size:11px}
 }
 @media(max-width:900px){
- dialog:has(#waterLab) article{max-height:calc(96dvh - 130px);overflow:auto}
- #waterLab,#wlOutput{height:auto;display:flex;flex-direction:column}
- .wlCenter{overflow:visible}
- .wlStage{min-height:clamp(270px,44vh,460px)}
- #wlOutput{order:-1}
- .wlSetup,.wlReadings{border:0;padding:13px;overflow:visible}
- .wlSetup{border-top:1px solid var(--hair)}
- #wlDepth{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
- .wlCamera button{padding:0 6px}
- #wlChart{height:auto;aspect-ratio:4/1;font-size:15px}
- .wlGraph{padding:7px}
- .wlScrub button{padding:0 6px}
- #wlTime{min-width:65px;font-size:11px}
- #wlSpeed{width:53px;padding:0 2px}
+ .testing main{display:flex;flex-direction:column}
+ .testing #right,.testing #right.open{display:flex;position:static;width:100%;height:clamp(188px,34dvh,330px);border:0;border-top:1px solid var(--hair);box-shadow:none}
+ .testing #right .tabs{display:none}
+ .testing #mobileRight{display:none!important}
+ .testing #mobileLeft:after{content:"参数";margin-left:3px;font-size:11px}
+ .testing #stage #mobileLeft{width:auto;padding:0 7px}
+ .testing #mobileLeft{top:60px;bottom:auto;z-index:3}
+ .testing #wlInfo{left:92px;top:71px}
+ .testing #left.open{width:min(300px,85vw);z-index:7}
+ .testing #wlSetup{max-height:89%}
+ #wlSetup #wlCollapse{display:flex}
+ #wlOutput{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;align-content:start}
+ #wlOutput>.wlHeading,#wlOutput>.wlStats,#wlOutput>.wlGraph{grid-column:1}
+ #wlOutput>.wlReadings{grid-column:2;grid-row:1 / span 4}
+ #wlOutput>.wlStats,.wlGraph{margin:0!important}
+ #wlTools{top:10px}
+ .testing .top{top:10px}
+ .testing .bottom{bottom:9px}
+ #wlWarnings{bottom:65px;font-size:11px;padding:6px 9px}
+}
+@media(max-width:640px){
+ #test{padding:0 6px;font-size:12px}
+ #test:before,.testing #agent{display:none}
+ #project{max-width:24vw}
+ #wlTools button{font-size:11px;padding:0 4px}
+ .testing #angles #gridToggle,.testing #angles #expand{display:none}
+ .testing #mobileLeft{top:58px}
+ .testing #wlInfo{top:65px}
+ .testing #timer{font-size:11px;min-width:auto;padding:0 3px}
+ .testing #speed{width:49px}
+ .testing .playback{padding:4px;width:100%}
+ #wlOutput{grid-template-columns:minmax(0,1fr);gap:6px;padding:9px 14px}
+ #wlOutput>.wlReadings{grid-column:1;grid-row:auto}
+ #wlOutput>.wlStats{display:flex;justify-content:space-between;padding:4px 9px}
+ #wlOutput>.wlStats b{display:inline;margin-left:6px;font-size:12px}
+ #wlChart{height:109px}
  .wlTag{font-size:10px;gap:3px;padding:0 4px}
- .wlLegend{font-size:10px}
 }

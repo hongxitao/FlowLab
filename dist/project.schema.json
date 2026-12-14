@@ -62,6 +62,11 @@
           "minimum": 0.1,
           "maximum": 3600
         },
+        "warnCm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
         "stopAt": {
           "type": "number",
           "minimum": 0,

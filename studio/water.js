@@ -105,6 +105,7 @@ export function network(s,w=s.water){
    delete fallback.stopAt;delete fallback.restartAt
    w={...fallback,...w}
  }
+ range(w.warnCm??1,0,1000,'预警距离 / cm')
  range(w.seconds??90,.1,3600,'水位时长 / s')
  if(w.stopAt!=null)range(w.stopAt,0,3600,'停电时间')
  if(w.restartAt!=null){range(w.restartAt,0,3600,'来电时间');check(w.restartAt>w.stopAt,'来电应晚于停电')}
@@ -175,13 +176,19 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
  const area=tanks.map(t=>t.area),base=tanks.map(t=>t.base),depth=tanks.map(t=>t.level)
  const min=[...depth],max=[...depth],spill=tanks.map(()=>0)
  const outgoing=new Float64Array(n),change=new Float64Array(n),rates=new Float64Array(m)
- const events=[],seen=new Set(),frames=[]
+ const events=[],alerts=[],seen=new Set(),frames=[],warnCm=w.warnCm??1
  const total=()=>depth.reduce((sum,d,i)=>sum+d*area[i],0)
  const start=total()
  let time=0,added=0,removed=0,off=false,steps=0,frame=0,recordedEvents=0
  const event=(kind,id,at=time)=>{
    if(seen.has(kind+':'+id))return
    seen.add(kind+':'+id);events.push({time:at,kind,id,label:labels[kind]})
+ }
+ function alert(kind,i){
+   const id=tanks[i].id,key=kind+':'+id
+   if(seen.has(key))return
+   seen.add(key)
+   alerts.push({kind,time,id,label:kind==='high'?'高水位预警':'低水位预警',depth:depth[i]})
  }
  const stop=w.stopAt??Infinity,restart=w.restartAt??Infinity
  while(true){
@@ -192,6 +199,10 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
        if(p.locked)seen.delete('dry:'+p.q.id)
        p.locked=false
      }
+   }
+   if(warnCm&&!initialOnly){
+     for(let i=0;i<n;i++)if(tanks[i].height-depth[i]<=warnCm+1e-8)alert('high',i)
+     for(const {q,a} of pipes)if(q.flow>0&&['pump','loop','drain'].includes(q.type)&&depth[a]-(q.cutoff??0)<=warnCm+1e-8)alert('low',a)
    }
    const end=time>=seconds-1e-9
    const dt=end?0:Math.min(.02,seconds-time,...[stop,restart].map(v=>v>time+1e-9?v-time:Infinity))
@@ -265,8 +276,8 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
      }
    }
    // Preserve the actual solver state at every alarm, even between chart samples.
-   if(end||events.length!==recordedEvents||time>=frame*seconds/180-1e-9){
-     recordedEvents=events.length
+   if(end||events.length+alerts.length!==recordedEvents||time>=frame*seconds/180-1e-9){
+     recordedEvents=events.length+alerts.length
      frames.push({time,depth:[...depth],flow:Array.from(rates,q=>3.6*q),spillL:spill.reduce((a,b)=>a+b,0)/1000})
      frame=Math.floor(180*time/(seconds||1)+1e-8)+1
    }
@@ -284,7 +295,7 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false){
  }
  const lost=spill.reduce((a,b)=>a+b,0)
  return {seconds,steps,initialL:start/1000,finalL:total()/1000,addedL:added/1000,removedL:removed/1000,spillL:lost/1000,
-   balanceErrorL:(total()+lost-start-added+removed)/1000,events,
+   balanceErrorL:(total()+lost-start-added+removed)/1000,events,alerts,warnCm,
    tanks:tanks.map((t,i)=>({...t,min:min[i],max:max[i],end:depth[i],spillL:spill[i]/1000})),links,frames}
 }
 

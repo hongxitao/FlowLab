@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 
 const v=(...p)=>new T.Vector3(...p)
 const danger=0xf04f28
@@ -17,14 +16,11 @@ export function placement(tanks){
  })
 }
 
-// Borrow the existing WebGL canvas, keeping the editor camera and all its
-// materials intact. The replay has independent controls and no CFD overlays.
-export function levelView(view,host,scene,report,choose){
- const {renderer}=view,canvas=renderer.domElement
- const world=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,1e7)
- const parts=new T.Group(),objects=new T.Group(),bounds=new T.Box3()
- world.add(parts,objects,new T.HemisphereLight(0xffffff,0xc1d5ee,2))
- const sun=new T.DirectionalLight(0xfff6e9,2.1);sun.position.set(50,80,-30);world.add(sun)
+// Overlay on the existing scene, sharing the editor camera, controls, tank,
+// glass and hardware. Everything is in main-tank coordinates.
+export function levelView(view,scene,report,choose){
+ const {cam,orbit:controls,el:host}=view
+ const parts=new T.Group(),bounds=new T.Box3()
  const tanks=placement(report.tanks),main=tanks.find(t=>t.id==='main')||tanks[0]
  const rear=tanks.some(t=>t.id==='rise1')
  const byId=id=>tanks.find(t=>t.id===id)
@@ -34,16 +30,8 @@ export function levelView(view,host,scene,report,choose){
  const extent=Math.max(...tanks.flatMap(t=>[t.w,t.d,t.height]))
  const color=i=>waterColors[i%waterColors.length]
  const tags=[],markers=[]
- if(main.rect){
-   objects.position.y=main.base
-   for(const o of scene.objects){
-     const item=view.map.get(o.id)
-     if(plumbing&&['inlet','outlet'].includes(o.type)&&report.links.some(l=>l.intake===o.id||l.returnId===o.id))continue
-     if(!item?.visible||o.disabled||o.type==='probe'||['void','water'].includes(o.role))continue
-     // Clone nodes only. Geometry and textures remain owned by the editor.
-     objects.add(item.clone())
-   }
- }
+ const origin=main.base
+ parts.position.y=-origin
  const shape=(t,height)=>t.round?new T.CylinderGeometry(.5,.5,height,64):new T.BoxGeometry(1,height,1)
  function mesh(geo,mat,x,y,z){
    const o=new T.Mesh(geo,mat)
@@ -61,15 +49,21 @@ export function levelView(view,host,scene,report,choose){
  for(const [i,t] of tanks.entries()){
    const {x,z,w,d,base:y,height:h}=t
    bounds.expandByPoint(v(x-w/2,y,z-d/2));bounds.expandByPoint(v(x+w/2,y+h,z+d/2))
-   const shell=mesh(shape(t,h),soft(0x97c0d3,.052),x,y+h/2,z)
-   shell.scale.set(w,1,d)
-   if(!t.round){
-     const e=new T.LineSegments(new T.EdgesGeometry(shell.geometry),new T.LineBasicMaterial({color:0x516e80,transparent:true,opacity:.68}))
-     e.scale.copy(shell.scale);e.position.copy(shell.position);parts.add(e)
+   // Only external or unplaced tanks need additional glass.
+   const outside=!t.rect||y!==origin||x-w/2<0||z-d/2<0||x+w/2>scene.domain.size[0]||z+d/2>scene.domain.size[2]
+   if(outside){
+     const shell=mesh(shape(t,h),soft(0x97c0d3,.052),x,y+h/2,z)
+     shell.scale.set(w,1,d)
+     if(!t.round){
+       const e=new T.LineSegments(new T.EdgesGeometry(shell.geometry),new T.LineBasicMaterial({color:0x516e80,transparent:true,opacity:.68}))
+       e.scale.copy(shell.scale);e.position.copy(shell.position);parts.add(e)
+     }
+     const floor=mesh(shape(t,Math.min(h*.01,.15)),soft(0x658998,.22),x,y,z)
+     floor.scale.set(w,1,d)
    }
    t.rim=ring(t,y+h,0x567486,.0035)
-   const floor=mesh(shape(t,Math.min(h*.01,.15)),soft(0x658998,.22),x,y,z)
-   floor.scale.set(w,1,d)
+   t.rim.visible=outside
+   t.outside=outside
    // Transparent sides, a distinct top and a narrow waterline make small
    // height differences readable with or without the glass partitions.
    t.volume=mesh(shape(t,1),soft(0x16b9de,.16),x,y,z)
@@ -113,10 +107,6 @@ export function levelView(view,host,scene,report,choose){
      if(q.crest>0)mesh(new T.CylinderGeometry(r,r,q.crest,16),new T.MeshStandardMaterial({color:0x60798b}),a.x+a.w*.28,y-q.crest/2,a.z)
    }
  }
- const center=bounds.getCenter(v()),size=bounds.getSize(v())
- const grid=new T.GridHelper(extent*4,64,0x93acbe,0xb3cad8)
- grid.material.transparent=true;grid.material.opacity=.34
- grid.position.set(center.x,bounds.min.y-extent*.003,center.z);parts.add(grid)
  // Render equivalent plumbing only where the hydraulic graph connects
  // external reservoirs. Routing is illustrative, with no added pipe loss.
  if(plumbing){
@@ -159,20 +149,16 @@ export function levelView(view,host,scene,report,choose){
      }else route([[x0,a.base,a.z],[x0,y1,a.z],[x1,y1,a.z],[x1,y1,b.z],[x1,b.base+b.height*.88,b.z]],r)
    }
  }
- const prior=[view.orbit.enabled,view.gizmo.enabled,canvas.style.touchAction]
- view.levelMode=true;view.orbit.enabled=false;view.gizmo.enabled=false
- host.prepend(canvas)
- const controls=new OrbitControls(cam,canvas)
- controls.minZoom=.22;controls.maxZoom=24;controls.maxPolarAngle=Math.PI*.77
- let selected=-1,disposed=false,showLabels=true,framing=size
- function draw(){
+ const center=bounds.getCenter(v()).add(parts.position),size=bounds.getSize(v())
+ view.scene.add(parts)
+ let selected=-1,disposed=false,showLabels=true,framing=null
+ function labelsAtCamera(){
    if(disposed)return
-   renderer.render(world,cam)
    const W=host.clientWidth,H=host.clientHeight,placed=[]
    // Keep the selected chamber visible first. Omit overlapping minor labels.
    for(const i of tanks.map((_,i)=>i).sort((a,b)=>(b===selected)-(a===selected)||(!!tanks[b].alarm-!!tanks[a].alarm)||tanks[b].area-tanks[a].area)){
      const t=tanks[i],label=tags[i]
-     const p=v(t.x,t.surface.position.y,t.z).project(cam)
+     const p=v(t.x,t.surface.position.y-origin,t.z).project(cam)
      const x=W*(p.x+1)/2,y=H*(1-p.y)/2
      const overlap=placed.some(([u,v])=>Math.abs(u-x)<98&&Math.abs(v-y)<34)
      label.hidden=!showLabels||x<33||x>W-33||y<28||y>H-4||overlap
@@ -183,28 +169,25 @@ export function levelView(view,host,scene,report,choose){
    }
  }
  function resize(){
-   if(disposed||!host.clientWidth||!host.clientHeight)return
+   if(disposed||!framing||!host.clientWidth||!host.clientHeight)return false
    const W=host.clientWidth,H=host.clientHeight,ratio=W/H
-   renderer.setSize(W,H,false)
+
    // Project the bounds onto the current camera axes to fit tall sumps as
    // well as shallow filter compartments without changing physical heights.
    const span=axis=>framing.dot(v(...axis.toArray().map(Math.abs)))
    const w=span(v(1,0,0).applyQuaternion(cam.quaternion))
    const h=span(v(0,1,0).applyQuaternion(cam.quaternion))
-   const full=Math.max(w*1.13,h*ratio*1.17)
+   const full=Math.max(w*1.22,h*ratio*1.48)
    Object.assign(cam,{left:-full/2,right:full/2,top:full/ratio/2,bottom:-full/ratio/2})
-   cam.updateProjectionMatrix();draw()
+   cam.updateProjectionMatrix();return true
  }
  function angle(name){
    const dir={iso:rear?[.5,.44,-1]:[.47,.35,1],front:[0,0,1],rear:[0,.08,-1],top:[0,1,.00001],side:[1,.06,0]}[name]
    framing=size
    controls.target.copy(center);cam.zoom=1
    cam.position.copy(center).add(v(...dir).normalize().multiplyScalar(size.length()*3))
-   controls.update();resize()
+   controls.update();resize();view.draw()
  }
- controls.addEventListener('change',draw)
- const watcher=new ResizeObserver(resize);watcher.observe(host)
- angle('iso')
  function detail(){
    const tank=tanks[selected]||byId('inner')||byId('end')||main
    const bridge=report.links.find(q=>q.wetBoth&&[q.from,q.to].includes(tank.id))
@@ -214,11 +197,11 @@ export function levelView(view,host,scene,report,choose){
      region.expandByPoint(v(t.x+t.w/2,t.base+t.height+(bridge?t.w*.55:0),t.z+t.d/2))
    }
    framing=region.getSize(v())
-   region.getCenter(controls.target);cam.zoom=1
+   region.getCenter(controls.target).add(parts.position);cam.zoom=1
    cam.position.copy(controls.target).add(v(...(rear?[.3,.16,-1]:[.32,.23,1])).normalize().multiplyScalar(size.length()*3))
-   controls.update();resize()
+   controls.update();resize();view.draw()
  }
- function update(f,focus){
+ function update(f,focus,warned){
    selected=focus
    const occurred=report.events.filter(e=>e.time<=f.time+1e-8)
    const alarmed=new Set()
@@ -230,7 +213,9 @@ export function levelView(view,host,scene,report,choose){
      const depth=f.depth[i],at=t.base+depth,on=focus===i,dim=focus>=0&&!on
      const spill=occurred.some(e=>e.kind==='spill'&&e.id===t.id)&&depth>=t.height-1e-5
      t.alarm=spill||report.links.some(l=>alarmed.has(l.id)&&(l.from===t.id||l.wetBoth&&l.to===t.id))
+     t.rim.visible=t.outside||spill
      t.rim.material.color.set(spill?danger:0x567486)
+     const warning=warned.has(t.id)&&!t.alarm
      t.line.material.depthTest=!t.alarm;t.line.renderOrder=t.alarm?7:1
      t.volume.position.y=t.base+depth/2;t.volume.scale.set(t.w,Math.max(1e-8,depth),t.d)
      t.line.position.y=t.surface.position.y=at
@@ -238,27 +223,28 @@ export function levelView(view,host,scene,report,choose){
      t.volume.material.opacity=dim?.042:on?.26:.15
      t.surface.material.opacity=dim?.105:on?.66:.37
      t.surface.material.color.set(on?color(i):0x16cbe0)
-     t.line.material.color.set(t.alarm?danger:color(i))
+     t.line.material.color.set(t.alarm?danger:warning?0xf29a16:color(i))
      const tag=tags[i]
      tag.lastChild.textContent=depth.toFixed(2)
-     tag.classList.toggle('hot',t.alarm);tag.classList.toggle('chosen',on)
+     tag.classList.toggle('caution',warning);tag.classList.toggle('hot',t.alarm);tag.classList.toggle('chosen',on)
    }
    for(const {part,q,alarmOnly,shade} of markers){
      const alarm=alarmed.has(q.id)
      if(alarmOnly)part.visible=alarm
      else part.material.color.set(alarm?danger:shade)
    }
-   draw()
+   view.draw()
  }
- return {angle,detail,update,schematic:plumbing||tanks.some(t=>t.schematic),labels(value){showLabels=value;draw()},
+ const layer={angle,detail,update,fit:resize,labelsAtCamera,schematic:plumbing||tanks.some(t=>t.schematic),
+   labels(value){showLabels=value;view.draw()},
    dispose(){
      if(disposed)return
-     disposed=true;watcher.disconnect();controls.dispose()
+     disposed=true
      tags.forEach(el=>el.remove())
+     parts.removeFromParent()
      parts.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
-     world.clear();objects.clear()
-     canvas.style.touchAction=prior[2];view.el.prepend(canvas)
-     view.levelMode=false;view.orbit.enabled=prior[0];view.gizmo.enabled=prior[1]
-     if(view.el.clientWidth){renderer.setSize(view.el.clientWidth,view.el.clientHeight);view.fit();view.draw()}
+     if(view.levelLayer===layer)view.levelLayer=null
    }}
+ view.levelLayer=layer
+ return layer
 }

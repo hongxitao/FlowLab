@@ -47,7 +47,7 @@ export const projectSchema={
  ...obj({version:{const:1},name:text,
    domain:obj({shape:{enum:['box','cylinder','custom']},size:list(range(.01,1e5),3),level:range(.001,1e5)},['shape','size','level']),
    water:obj({
-     preset:{enum:['loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),stopAt:range(0,3600),restartAt:range(0,3600),
+     preset:{enum:['loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),warnCm:range(0,1000),stopAt:range(0,3600),restartAt:range(0,3600),
      area:positive,flow:range(0,1e7),capturePct:range(0,100),cutoff:number,base:number,sumpArea:positive,sumpHeight:positive,sumpLevel:number,
      uDiameter:positive,boxArea:positive,retention:number,mouth:number,diameter:positive,width:positive,crest:number,primed:bool,breakLevel:number,returnDiameter:range(0,500),
      tanks:list(obj({id,name:text,rect:list(number,4),round:bool,schematic:bool,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),

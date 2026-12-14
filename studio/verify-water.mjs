@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {levels,defaultsWater,suggest} from './water.js'
+import {liveWarnings} from './waterPanel.js'
 import {grid} from './grid.js'
 import {normalize,template,edit} from './model.js'
 import {transport} from './transport.js'
@@ -48,6 +49,14 @@ assert.equal(tr.results.virtualCaptured,4)
 assert.throws(()=>edit(main,{water:{preset:'custom',tanks:[{id:'a',height:10,level:5,area:10,rect:[0,0,-1,10]}],links:[]}}))
 const big=check(rear,{preset:'rear',seconds:30,flow:6000})
 assert.deepEqual(big.events.map(e=>e.kind),['spill','dry'])
+assert.deepEqual(big.alerts.map(e=>e.kind),['high','low'])
+for(const e of big.alerts){
+ const frame=big.frames.find(f=>Math.abs(f.time-e.time)<1e-8)
+ assert.ok(liveWarnings(big,frame,frame.flow).warned.has(e.id))
+}
+const silent=check(rear,{preset:'rear',seconds:30,flow:6000,warnCm:0})
+assert.deepEqual(silent.alerts,[])
+assert.deepEqual(silent.events,big.events)
 near(big.tanks.at(-1).min,5)
 assert.deepEqual(big.tanks.at(-1).rect,[45,0,15,15])
 assert.deepEqual(big.tanks[0].rect,[0,16,60,24])
@@ -65,6 +74,10 @@ assert.ok(kept.frames.at(-1).flow[1]>0)
 const failed=check(main,{...base,mouth:9.5})
 assert.deepEqual(failed.events.map(e=>e.kind),['stop','break','restart','spill','dry'])
 assert.equal(failed.frames.at(-1).flow[1],0)
+const restored=failed.frames.find(f=>f.time>=55)
+const status=liveWarnings(failed,restored,restored.flow)
+assert.equal(status.off,false)
+assert.match(status.messages.join(),/断虹吸/)
 const empty=check(main,{...base,primed:false})
 assert.equal(empty.events[0].kind,'unprimed')
 const sump=check(main,{...defaultsWater(main,'sump'),stopAt:0,seconds:30})

@@ -182,7 +182,7 @@ function assemble(group,s){
  }
  mesh(group,mergeGeometries(geos),standard(0xffffff,{vertexColors:true,side:T.DoubleSide}),[s.domain.size[0]/2,0,s.domain.size[2]/2])
 }
-function container(root,s){
+function container(root,s,water){
  let {shape,size:[l,h,w],level}=s.domain
  if(shape==='custom')return
  if(s.ui.trim&&shape==='box')tankTrim(root,l,h,w)
@@ -194,18 +194,18 @@ function container(root,s){
    return m
  }
  body(h,'#adcbe0',.095,T.BackSide,h/2)
- body(level,'#37badd',.24,T.BackSide,level/2)
- body(level,'#2ac0ec',.078,T.FrontSide,level/2)
+ water.add(body(level,'#37badd',.24,T.BackSide,level/2))
+ water.add(body(level,'#2ac0ec',.078,T.FrontSide,level/2))
  body(h,'#e0f7fc',.04,T.FrontSide,h/2)
  const rim=y=>round?Array.from({length:81},(_,i)=>[l*(.5+.5*Math.cos(i*tau/80)),y,w*(.5+.5*Math.sin(i*tau/80))]):[[0,y,0],[l,y,0],[l,y,w],[0,y,w],[0,y,0]]
- for(const y of [0,h,level]){
-   const line1=line(root,rim(y),y===level?0x27aace:0x516c79,.8);line1.renderOrder=4
-   if(y!==level)line(root,rim(y===0?h*.008:h*.992),0x90aebb,.75)
+ for(const [y,liquid] of [[0,false],[h,false],[level,true]]){
+   const line1=line(liquid?water:root,rim(y),liquid?0x27aace:0x516c79,.8);line1.renderOrder=4
+   if(!liquid)line(root,rim(y===0?h*.008:h*.992),0x90aebb,.75)
  }
  if(!round)for(const [x,,z] of rim(h).slice(0,4))line(root,[[x,0,z],[x,h,z]],0x628596,.7)
  else for(let j=0;j<10;j++)line(root,[[l*.5,h*j*.09,w],[l*.5+(j%2?.05:.1)*l,h*j*.09,w]],0x3a626c,.6)
  const base=mesh(root,round?new T.CircleGeometry(.5,80):new T.PlaneGeometry(),standard(0xc7d7dc),[l/2,-h*.001,w/2]);base.rotation.x=-Math.PI/2;base.scale.set(l,w,1)
- const top=mesh(root,round?new T.CircleGeometry(.5,80,0,tau):new T.PlaneGeometry(1,1,42,22),flat(0x32d3ee,.15,{side:T.DoubleSide}),[l/2,level,w/2])
+ const top=mesh(water,round?new T.CircleGeometry(.5,80,0,tau):new T.PlaneGeometry(1,1,42,22),flat(0x32d3ee,.15,{side:T.DoubleSide}),[l/2,level,w/2])
  top.rotation.x=-Math.PI/2;top.scale.set(l,w,1)
  return top
 }
@@ -357,10 +357,11 @@ export class View{
      let o=hits[0]?.object;while(o&&o.parent!==this.root)o=o.parent
      select(o?.name||'domain')
    })
-   new ResizeObserver(()=>{if(this.levelMode||!el.clientWidth)return;renderer.setSize(el.clientWidth,el.clientHeight);this.fit();this.draw()}).observe(el)
+   new ResizeObserver(()=>{if(!el.clientWidth)return;renderer.setSize(el.clientWidth,el.clientHeight);this.fit();this.draw()}).observe(el)
  }
  fit(){
    if(!this.s)return
+   if(this.levelLayer?.fit())return
    const [l,h,w]=this.s.domain.size,ratio=this.el.clientWidth/this.el.clientHeight
    let width=this.whole?29:Math.max(l*.95+w*.42,h*.9,Math.max(l,w)*1.07)*1.21
    const height=this.whole?34:(h+.32*w+.115*l)*1.44
@@ -369,6 +370,7 @@ export class View{
    this.cam.updateProjectionMatrix()
  }
  home(v='iso'){
+   if(this.levelLayer)return this.levelLayer.angle(v)
    const [l,h,w]=this.s.domain.size
    this.orbit.target.set(...(this.whole?[-4.7,6.4,.8]:[l*.5,h*.48,w*.5]))
    this.cam.zoom=1
@@ -384,7 +386,8 @@ export class View{
    this.gizmo.detach();this.map.clear();clean(this.root);clean(this.flow);clean(this.guides)
    if(home){clean(this.machine);this.whole=false;this.machine.visible=false}
    const [l,h,w]=s.domain.size
-   this.top=container(this.root,s)
+   this.staticWater=new T.Group();this.root.add(this.staticWater)
+   this.top=container(this.root,s,this.staticWater)
    const extent=Math.max(l,h,w)
    const grid=this.grid=new T.GridHelper(extent*5,90,0xa0b7c9,0xb5c7d3)
    grid.material.transparent=true;grid.material.opacity=.29;grid.position.set(l/2,-extent*.006,w/2);grid.visible=this.showGrid&&!this.whole;this.root.add(grid)
@@ -510,8 +513,9 @@ export class View{
    this.draw()
  }
  draw(){
-   if(this.levelMode||!this.s||!this.root)return
+   if(!this.s||!this.root)return
    this.renderer.render(this.scene,this.cam)
+   if(this.levelMode){this.levelLayer?.labelsAtCamera();return}
    let W=this.el.clientWidth,H=this.el.clientHeight
    const mark=document.getElementById('speedPin')
    mark.hidden=!this.pin||!!this.whole

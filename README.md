@@ -1,6 +1,26 @@
 # FlowLab · 三维水体仿真工作台
 
-FlowLab 面向水族造景、养殖和设备 DIY 玩家。在浏览器里搭建鱼缸或实验装置，查看三维水流，比较进出水口、造景和隔板的影响。程序自动生成计算网格，几何、运动、测量和参数面板都可以由 JSON 项目文件定义。
+[![观看 36 秒 FlowLab 预告，草缸循环、背滤水路和双支路分流](media/FlowLab-preview.gif)](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-trailer.mp4)
+
+**[看 36 秒预告](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-trailer.mp4)**　·　**[单文件试玩](dist/index.html)**　·　[下载完整项目](https://github.com/hongxitao/FlowLab/archive/refs/heads/main.zip)　·　[看 2 分钟教程](#视频教程--从建缸到测量)
+
+**雨淋管调平，缸底的水就流得更快吗？** 用 FlowLab 在浏览器里搭一口缸，转动出水口，看看水流怎么绕过石头、穿过草丛。程序自动划分网格，也能用 JSON 自定义设备、运动和测量位置。
+
+点「单文件试玩」，在 GitHub 文件页点右上角 **Download raw file** 下载 `index.html`，用新版 Chrome 或 Edge 打开。点左上角项目名切换草缸或背滤缸。喜欢这个项目，欢迎点个 **Star**。
+
+<details>
+<summary>预告里的流线和数字从哪儿来？</summary>
+
+发光流线是对 FlowLab 导出的三维速度场做的离线渲染。片中标注「实机」的镜头展示网页实际效果。
+
+在[草缸对照实验](study/说明.md)中，固定回水量 450 L/h，取最长边 60 格模型第 20 秒的区域平均速率。
+
+- 雨淋管上仰 22° 时，前排上层为 5.01 cm/s，左侧草丛为 0.25 cm/s，前者约为后者的 20 倍。
+- 把雨淋管调平后，前排近底从 2.00 cm/s 提高到 2.78 cm/s，约增加 39%。草丛内的流速反而略有下降。
+
+这些结果只用于比较方案。实缸的流量和水流分布需测量确认。
+
+</details>
 
 > **非商业许可**　欢迎学习、改造和非商业分享。商业用途请先取得单独授权。[查看许可说明](#使用许可)
 

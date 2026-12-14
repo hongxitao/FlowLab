@@ -11,7 +11,7 @@ const {readFileSync}=require('node:fs')
    const open=()=>page.click('#agent')
    const scene=()=>page.evaluate(()=>FlowLab.getScene())
    await page.goto('http://127.0.0.1:3000/')
-   for(const preset of ['tank','bare','rear','mytank','no3']){
+   for(const preset of ['tank','bare','rear','filtered','mytank','no3']){
      await open()
      await page.selectOption('#preset',preset)
      if(preset==='tank'){
@@ -25,6 +25,7 @@ const {readFileSync}=require('node:fs')
      if(preset==='tank')assert.equal(s.objects.find(o=>o.type==='inlet').flow,750)
      if(preset==='bare')assert.equal(s.objects.filter(o=>o.type!=='probe').length,2)
      if(preset==='rear')assert.equal(s.measurements.length,7)
+     if(preset==='filtered')assert.equal(s.objects.filter(o=>o.type==='media').length,2)
      if(preset==='mytank')assert.equal(s.objects.find(o=>o.spray).spray.holes,12)
      if(preset==='no3')assert.equal(s.settings.frequency,2)
    }

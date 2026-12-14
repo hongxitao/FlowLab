@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import standalone from 'ajv/dist/standalone/index.js'
 import check,{compiler} from './schemaCheck.js'
@@ -29,4 +30,7 @@ if(fs.existsSync('studio/app.js')){
    WORKER:JSON.stringify(await bundle('worker'))})
  fs.writeFileSync('dist/index.html',read('index.html').replace('/*css*/',()=>read('style.css')).replace('/*script*/',()=>main.replaceAll('</script','<\\/script'))+'\n<!--'+notice+'-->')
  fs.copyFileSync('dist/index.html','dist/rear.html')
+ for(const [source,name] of [['mytank','mytank'],['two-inlets','example']]){
+   execFileSync(process.execPath,['dist/agent.mjs','page','studio/examples/'+source+'.json','dist/'+name+'.html'])
+ }
 }

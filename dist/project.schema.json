@@ -43,6 +43,100 @@
         "level"
       ]
     },
+    "hydraulics": {
+      "type": "object",
+      "properties": {
+        "curve": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 32
+        },
+        "staticHead": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "pipeHead": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "curve"
+      ]
+    },
+    "tracking": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3000
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 300
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "release": {
+          "enum": [
+            "volume",
+            "point",
+            "bottom"
+          ]
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "settling": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "lift": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "entry": {
+          "type": "string"
+        },
+        "returnId": {
+          "type": "string"
+        }
+      },
+      "required": []
+    },
     "objects": {
       "type": "array",
       "items": {
@@ -149,6 +243,7 @@
         },
         "type": {
           "enum": [
+            "media",
             "inlet",
             "outlet",
             "pump",
@@ -197,6 +292,36 @@
           },
           "minItems": 3,
           "maxItems": 3
+        },
+        "material": {
+          "enum": [
+            "floss",
+            "sponge",
+            "rings",
+            "custom"
+          ]
+        },
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "resistance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "clogging": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "capturePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
         },
         "flow": {
           "type": "number",
@@ -657,7 +782,7 @@
               },
               "field": {
                 "type": "string",
-                "pattern": "^(flow|diameter|drag|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
+                "pattern": "^(flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
               },
               "scale": {
                 "type": "number",

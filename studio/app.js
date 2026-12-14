@@ -1,3 +1,6 @@
+import {traceExport} from './transport.js'
+import {filterPanel,heatmap} from './filterPanel.js'
+import {materials,medium,trackingDefaults} from './filtration.js'
 import {inspectProject} from './diagnostics.js'
 import {review} from './review.js'
 import {projectSchema} from './schema.js'
@@ -20,9 +23,9 @@ function show(id,icon,label='',drop=false){
  $(id).innerHTML=svg(icon)+(label?'<span>'+escapeHTML(label)+'</span>':'')+(drop?svg(ChevronDown).replace('<svg ','<svg class="small" '):'')
 }
 function escapeHTML(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
-const icons={inlet:ArrowDownToLine,outlet:ArrowUpFromLine,pump:Fan,box:Box,cylinder:Cylinder,cone:Cone,sphere:Circle,mesh:FileBox,polygon:Pentagon,rock:Mountain,plant:Sprout,pipe:Spline,probe:Focus}
+const icons={media:Layers,inlet:ArrowDownToLine,outlet:ArrowUpFromLine,pump:Fan,box:Box,cylinder:Cylinder,cone:Cone,sphere:Circle,mesh:FileBox,polygon:Pentagon,rock:Mountain,plant:Sprout,pipe:Spline,probe:Focus}
 for(let a of [['undo',Undo2],['redo',Redo2],['agent',PanelsTopLeft,'模板与外部 Agent'],['import',Upload,'导入'],['export',Download,'导出'],['save',Save,'保存项目'],['help',CircleHelp],['add',Plus],['restart',RotateCcw],['close',X],['mobileLeft',Layers],['mobileRight',SlidersHorizontal]])show(...a)
-const displayModes={lines:[Wind,'流线'],particles:[ChartScatter,'粒子'],slice:[Layers,'切片'],off:[EyeOff,'仅模型']}
+const displayModes={lines:[Wind,'流线'],particles:[ChartScatter,'示踪点'],slice:[Layers,'切片'],off:[EyeOff,'仅模型']}
 const motionLabels={timeline:'关键帧运动',none:'静置',rotary:'偏心往复',x:'左右晃动',z:'前后晃动',orbit:'水平圆周'}
 let scene,selection='domain',run=true,rate=1,tab='props',display='lines',meta,report,data,worker,doneCb,errorMsg,toastId,saved=false,busy=false
 let history=[],future=[],collapsed=new Set(['plants']),count=100,rev=0,hasEdits=false
@@ -138,6 +141,79 @@ function toolList(block){
 }
 $('measure').onclick=()=>{tab='measure';inspect()}
 
+let replay=null,trackingJob=null,traceTimer,sequence=0
+function stopTrace(){cancelAnimationFrame(traceTimer)}
+function clearTrial(){
+ stopTrace()
+ trackingJob?.reject(Error('追踪已取消'));trackingJob=null
+ if(replay){
+   replay=null
+   if(report)delete report.tracking
+   view.waste(null);view.flow.visible=true
+   if(tab==='filter'&&$('scrub'))inspect()
+ }
+}
+function playTrace(){
+ stopTrace()
+ const start=performance.now()
+ function showTrace(){
+   if(!replay||!$('scrub')?.oninput)return
+   const frame=Math.min(120,Math.floor((performance.now()-start)/48))
+   $('scrub').value=frame;$('scrub').oninput(false)
+   if(frame<120)traceTimer=requestAnimationFrame(showTrace)
+ }
+ showTrace()
+}
+function trackNow(){
+ if(!worker||errorMsg||!report||busy)throw Error('请先完成水流计算')
+ if(run)toggle()
+ clearTrial()
+ const config=scene.tracking||trackingDefaults(scene.domain)
+ if(!scene.tracking){scene={...scene,tracking:config};saved=false;hasEdits=true;controls()}
+ const seq=++sequence
+ return new Promise((resolve,reject)=>{
+   trackingJob={resolve,reject,seq}
+   worker.postMessage({track:config,seq})
+ })
+}
+function wireFilter(){
+ const launch=async fresh=>{
+   try{
+     leavePick()
+     if(view.whole)view.toggleMachine()
+     if(sceneView==='profile')changeView('iso')
+     if(fresh)await timed(scene.ui.seconds||8)
+     if($('freeze'))$('freeze').textContent='正在追踪…'
+     await trackNow()
+   }catch(e){toast(e.message);if(tab==='filter')inspect()}
+ }
+ $('trial').onclick=()=>launch(true)
+ $('freeze').onclick=()=>launch(false)
+ $('addMedia').onclick=()=>add(['media'])
+ $('curve').onclick=()=>{
+   const h=scene.hydraulics||{curve:[[0,35],[600,12],[900,0]],staticHead:2,pipeHead:10}
+   dialog('循环泵 · 扬程曲线','<p>每行一对流量 L/h 和扬程 cm，用空格分隔。从零流量到零扬程。示例值需按水泵资料修改。</p><textarea id="pumpCurve" rows="5">'+h.curve.map(v=>v.join(' ')).join('\n')+'</textarea><p>静扬程 cm</p><input id="staticHead" type="number" min="0" step="any" value="'+h.staticHead+'"><p>设定流量下的管路损失 cm</p><input id="pipeHead" type="number" min="0" step="any" value="'+h.pipeHead+'"><p>单回路串联估算，不用于并联或明显绕流。堵塞程度为手动设定。</p>','应用',()=>{
+     const s=normalize({...scene,hydraulics:{curve:$('pumpCurve').value.trim().split(/\n/).map(r=>r.trim().split(/[\s,，]+/).map(Number)),staticHead:+$('staticHead').value,pipeHead:+$('pipeHead').value}})
+     grid(s);setScene(s,{warm:true})
+   })
+ }
+ if($('fixed'))$('fixed').onclick=()=>{const s=clone(scene);delete s.hydraulics;setScene(s,{warm:true})}
+ if(!replay)return
+ $('hotspot').textContent=heatmap($('sediment'),replay.results,meta.g)
+ $('rewind').onclick=playTrace
+ $('scrub').oninput=(event)=>{
+   if(event)stopTrace()
+   const idx=+$('scrub').value
+   $('replayTime').textContent=(idx*replay.results.seconds/120).toFixed(1)+' s'
+   view.flow.visible=false
+   view.waste(replay,idx,+$('follow').value-1)
+ }
+ $('follow').onchange=()=>{stopTrace();$('scrub').oninput(false)}
+ $('scrub').oninput(false)
+ $('saveTrace').onclick=()=>download(scene.name+'-鱼便轨迹.json',JSON.stringify(traceExport(scene,replay)))
+}
+$('filter').onclick=()=>{leavePick();tab='filter';inspect()}
+
 let sceneView='iso'
 function changeView(mode){
  sceneView=mode
@@ -161,6 +237,7 @@ function controls(){
  $('state').innerHTML=svg(saved?CloudCheck:Check)+(saved?'已保存':'本地项目')
 }
 function start(warm=false,until=0,blocked=''){
+ clearTrial()
  worker?.terminate()
  if(doneCb){doneCb.reject(Error('计算被新任务替换'));doneCb=null}
  if($('flows'))$('flows').textContent='计算中…'
@@ -176,15 +253,25 @@ function start(warm=false,until=0,blocked=''){
  }
  worker=new Worker(workerURL)
  const own=worker
- function fail(msg){errorMsg=msg;run=false;busy=false;controls();notice(msg);$('stats').textContent='仿真已停止';doneCb?.reject(Error(msg));doneCb=null}
+ function fail(msg){clearTrial();errorMsg=msg;run=false;busy=false;controls();notice(msg);$('stats').textContent='仿真已停止';doneCb?.reject(Error(msg));doneCb=null}
  worker.onerror=e=>fail(e.message||'计算线程无法启动')
  let latest=null
  worker.onmessage=({data:m})=>{
+   if(m.replay||m.trackError)return requestAnimationFrame(()=>{
+     if(worker!==own||trackingJob?.seq!==m.seq)return
+     const job=trackingJob;trackingJob=null
+     if(m.trackError){job.reject(Error(m.trackError));return}
+     replay=m.replay
+     report.tracking=replay.results
+     job.resolve(replay.results)
+     if(tab==='filter'){inspect();$('inspector').scrollTop=0;playTrace()}
+   })
    if(m.error)return fail(m.error)
    if(m.meta){meta=m.meta;return}
    if(!latest)requestAnimationFrame(()=>{
      const m=latest;latest=null;if(worker!==own||errorMsg)return
-     report=m.report;data=m.data;refreshProbes();meterStats()
+     if(replay&&replay.results.fieldSeconds!==m.report.time)clearTrial()
+     report=m.report;if(replay)report.tracking=replay.results;data=m.data;refreshProbes();meterStats()
      if(m.done){run=false;busy=false;controls();doneCb?.resolve(report);doneCb=null}
      if(sceneView!=='profile')view.frame(meta,data,report,!run)
      updateStats()
@@ -196,6 +283,11 @@ function start(warm=false,until=0,blocked=''){
 function cleanFlow(){view.flow.visible=false;view.time=0;view.particles=[]}
 function updateStats(){
  const r=report
+ if($('headSummary')){
+   const h=r.hydraulic
+   if($('trialFlow'))$('trialFlow').textContent=(h.mode==='fixed'?'固定回水':'估算回水')+' '+h.flowLh.toFixed(1)+' L/h'
+   $('headSummary').innerHTML='<div class="line"><span>'+(h.mode==='fixed'?'固定':'泵曲线估算')+'流量</span><b>'+h.flowLh.toFixed(1)+' L/h</b></div><p class="hint">串联滤材水头损失 '+h.mediaHeadCm.toFixed(3)+' cm</p>'+r.media.map(m=>'<div class="subtle">'+escapeHTML(scene.objects.find(o=>o.id===m.id).name)+' · '+Math.abs(m.flowLh).toFixed(1)+' L/h · '+m.headCm.toFixed(3)+' cm</div>').join('')
+ }
  meterStats()
  if(sceneView==='profile')elevation($('profile'),scene,meta,data,r)
  if($('flows')){
@@ -203,7 +295,7 @@ function updateStats(){
    const check=scene.ui.referenceFlow&&rows.some(s=>Math.abs(s.netLh-q)>Math.max(.1,q*.01))
    $('flows').innerHTML='<div class="flowRow"><small>位置</small><small>净流量 L/h</small><small>流速 cm/s</small></div>'+rows.map(s=>'<div class="flowRow"><span>'+escapeHTML(s.name)+'</span><b>'+(s.areaCm2?s.netLh.toFixed(1):'封闭')+'</b><b>'+(s.areaCm2?(s.netLh/3.6/s.areaCm2).toFixed(2):'—')+'</b></div>').join('')+(check?'<small style="color:#ae550f">断面流量偏差超过 1%，请继续计算或检查水路。</small>':'')
  }
- view.flow.visible=true
+ view.flow.visible=!(tab==='filter'&&replay)
  $('timer').textContent=r.time.toFixed(2)+' s'
  const vals=[['水量',r.volumeL<1?(r.volumeL*1000).toFixed(2)+' mL':r.volumeL.toFixed(1)+' L'],['平均流速',r.meanCms.toFixed(2)+' cm/s'],['最大流速',r.maxCms.toFixed(2)+' cm/s'],['低速区',r.slowPct.toFixed(1)+'%']]
  if(scene.settings.motion!=='none')vals.push(['液面高差',r.levelSpanMm.toFixed(2)+' mm'])
@@ -217,7 +309,7 @@ function updateStats(){
 }
 function toggle(){
  if(errorMsg)return toast(errorMsg)
- run=!run;busy=false
+ clearTrial();run=!run;busy=false
  if(doneCb){doneCb.reject(Error('计算已暂停'));doneCb=null}
  worker.postMessage({run,speed:rate});controls()
 }
@@ -229,6 +321,7 @@ function timed(seconds){
 function setScene(s,{home=false,sel=selection,push=true,warm=false,blocked}={}){
  const initial=!scene
  s=normalize(s)
+ clearTrial()
  if(home)sel='domain'
  if(push&&scene){history.push(scene);if(history.length>30)history.shift();future=[]}
  scene=s;selection=s.objects.some(o=>o.id===sel)?sel:'domain';saved=false;hasEdits=!initial
@@ -263,7 +356,7 @@ function render(){
 function tree(){
  const item=o=>'<div class="treeitem '+(o.id===selection?'selected ':'')+(o.id==='domain'?'':'sub ')+(o.disabled?'off':'')+'"><button class="'+o.type+'" data-pick="'+o.id+'">'+svg(icons[o.type]||Box)+'<span>'+escapeHTML(o.name)+'</span></button>'+(o.id==='domain'?'':'<button class="eye" data-eye="'+o.id+'" title="仅切换可见性">'+svg(o.hidden?EyeOff:Eye)+'</button>')+'</div>'
  let str=item({id:'domain',type:'domain',name:scene.machine?'反应管 01':scene.domain.shape==='custom'?'计算域':'水体容器'})
- for(const [k,name,test] of [['ports','进出水与动力',isPort],['solids','几何模型',meshType],['plants','水草与装饰',o=>o.type==='plant'],['probes','监测点',o=>o.type==='probe']]){
+ for(const [k,name,test] of [['ports','进出水与动力',isPort],['solids','几何模型',meshType],['media','滤材',o=>o.type==='media'],['plants','水草与装饰',o=>o.type==='plant'],['probes','监测点',o=>o.type==='probe']]){
    const list=scene.objects.filter(test)
    if(list.length)str+='<button class="group" data-group="'+k+'">'+svg(collapsed.has(k)?ChevronRight:ChevronDown)+name+'<small>'+list.length+'</small></button>'+(collapsed.has(k)?'':list.map(item).join(''))
  }
@@ -295,6 +388,8 @@ function changeMode(m){
 $('modes').onclick=e=>{let m=e.target.closest('button')?.dataset.mode;if(m)changeMode(m)}
 function current(){return scene.objects.find(o=>o.id===selection)}
 function inspect(){
+ $('filter').classList.toggle('active',tab==='filter')
+ if(tab!=='filter'&&replay){stopTrace();view.waste(null);view.flow.visible=true;view.draw()}
  $('measure').classList.toggle('active',tab==='measure')
  $('props').classList.toggle('active',tab==='props');$('settings').classList.toggle('active',tab==='settings')
  let o=current(),d=scene.domain,a=scene.settings
@@ -317,7 +412,9 @@ function inspect(){
    const regions=scene.measurements.some(m=>m.type==='speedRegion')?block('区域流速 · cm/s',Box,hint('最低 ／ 平均 ／ 最高')+'<div id="regionStats"></div>'):''
    return flows+regions+probes
  }
- if(tab==='measure'){
+ if(tab==='filter'){
+   str=filterPanel(scene,replay,{block,hint,number,triple,act,option,icon:Fish,esc:escapeHTML})
+ }else if(tab==='measure'){
    str=measureBox(block,hint,act)+summary()+toolList(block)
  }else if(tab==='settings'){
    str=block('求解精度',SlidersHorizontal,number('最长边格数','settings.resolution',a.resolution,'格')+'<input type="range" data-path="settings.resolution" min="16" max="90" value="'+a.resolution+'" aria-label="计算精度">'+hint('建议先用 32–48 格快速检查布局。狭窄通道需要更细的网格。'))
@@ -328,7 +425,7 @@ function inspect(){
    const ui=scene.ui
    if(scene.controls.length||ui.hint||ui.seconds){
      const fields=scene.controls.map((c,i)=>number(escapeHTML(c.label),'control.'+i,readControl(scene,c),escapeHTML(c.unit))).join('')
-     str+=block(escapeHTML(String(ui.title||'项目参数')),Waves,fields+(ui.hint?hint(escapeHTML(ui.hint)):'')+(ui.seconds?act('runDuration','从静水计算至 '+ui.seconds+' 秒'):''))
+     str+=block(escapeHTML(String(ui.title||'项目参数')),Waves,fields+(ui.hint?hint(escapeHTML(scene.objects.some(o=>o.type==='media'&&!o.disabled)?ui.hint.replace('不计滤材阻力','已启用滤材阻力'):ui.hint)):'')+(ui.seconds?act('runDuration','从静水计算至 '+ui.seconds+' 秒'):''))
    }
    str+=summary()
    const confirmed=scene.confirmedTankCm
@@ -336,7 +433,7 @@ function inspect(){
    str+=block('容器参数',Ruler,(confirmed?hint(originalSize?'缸体长、宽、高已确认。默认水位为估值。':'当前为修改后的尺寸。默认水位为估值。'):'')+option('容器形状','domain.shape',d.shape,{box:'长方体',cylinder:'圆柱体',custom:'自定义水域'})+triple('尺寸 / cm','domain.size',d.size,['长度 X','高度 Y','宽度 Z'])+number('水位高度','domain.level',d.level,'cm')+'<input type="range" aria-label="水位" min=".001" max="'+d.size[1]+'" step=".001" data-path="domain.level" value="'+d.level+'">'+(d.shape==='custom'?hint('添加一个或多个「流体区」模型来定义水域。'):''))
    let ports=scene.objects.filter(o=>isPort(o)&&!o.disabled)
    const total=k=>+ports.filter(p=>p.type===k).reduce((a,p)=>a+p.flow,0).toFixed(2)
-   str+=block('水流边界',Waves,metric('总进水量',total('inlet'),'L/h')+metric('设定出水量',total('outlet'),'L/h')+(total('pump')?metric('造流泵',total('pump'),'L/h'):'')+act('pair','＋ 添加进出水组合'))
+   str+=block('水流边界',Waves,metric(scene.hydraulics?'管损基准流量':'总进水量',total('inlet'),'L/h')+metric('设定出水量',total('outlet'),'L/h')+(total('pump')?metric('造流泵',total('pump'),'L/h'):'')+act('pair','＋ 添加进出水组合'))
    str+=block('仿真参数',Gauge,metric('流体','水','20 °C')+metric('容器运动',motionLabels[a.motion],'')+metric('网格精度',a.resolution,'格')+act('openSettings','修改仿真设置'))
    if(scene.machine)str+=block('检测机边界',TestTube,hint('整机来自 Blender，只作参照。当前求解单管水流，不含化学反应和球液耦合。')+act('openReplay','打开已计算的混合对照'))
  }else{
@@ -345,11 +442,13 @@ function inspect(){
    str+=block('空间变换',Move3d,triple('中心位置 / cm','obj.position',o.position)+(!port&&!probe?triple('尺寸 / cm','obj.size',o.size):'')+(!probe?triple('旋转 / °','obj.rotation',o.rotation):''))
    if(port)str+=block('水流参数',Waves,(o.spray||o.skimmer!=null?'':option('类型','obj.type',o.type,{inlet:'进水口',outlet:'出水口',pump:'造流泵'}))+number('流量','obj.flow',o.flow,'L/h')+number(o.spray?'单孔直径':'管径','obj.diameter',o.diameter,'cm')+(o.spray?number('喷孔数','obj.spray.holes',o.spray.holes,'孔')+number('首尾孔间距','obj.spray.length',o.spray.length,'cm')+hint('各孔均分流量。小于网格的射流会展宽，名义孔速仅作参考。'):'')+(o.skimmer!=null?number('表面吸水占比','obj.skimmer',o.skimmer,'%')+hint('模拟双吸口，吸水方向由局部压力场决定。'):metric('名义流速',(o.flow/(o.spray?.holes||1)/3.6/(Math.PI*(o.diameter/2)**2)).toFixed(1),'cm/s')+hint('流向 XYZ · '+direction(o).map(x=>x.toFixed(2)).join(' / ')+'。默认沿 +X，绕 Z 调节仰角，绕 Y 改变水平朝向。')))
    if(meshType(o))str+=block('几何用途',Boxes,option('参与方式','obj.role',o.role,modes)+(o.type==='pipe'?number('内外径比','obj.inner',o.inner,''):'')+line('颜色','<input type="color" data-path="obj.color" value="'+(o.color||'#7394ad')+'">')+(o.type==='polygon'?act('polygonEdit','修改轮廓点'):''))
+   if(o.type==='media')str+=block('多孔滤材',Layers,option('材料','obj.material',o.material,Object.fromEntries(Object.entries(materials).map(([k,v])=>[k,v.name])))+number('清洁阻力','obj.resistance',o.resistance,'s⁻¹')+number('堵塞程度','obj.clogging',o.clogging,'%')+'<input type="range" aria-label="堵塞滑块" data-path="obj.clogging" min="0" max="100" value="'+o.clogging+'">'+number('每厘米截留','obj.capturePct',o.capturePct,'%')+option('过水轴','obj.axis',o.axis,{x:'局部 X',y:'局部 Y',z:'局部 Z'})+hint('流阻各向相同，轴向用于水头和过水量估计。堵塞只改变阻力。'))
    if(o.type==='plant')str+=block('植被阻力',Waves,number('阻尼系数','obj.drag',o.drag||0,'s⁻¹')+hint('草丛按椭球区域减速，填 0 可关闭。'))
    if(probe)str+=block('测点流速',Gauge,hint('X / Y / Z 分量 · cm/s')+'<b id="probeValue">—</b>')
    str+=block('对象管理',Settings2,line('ID','<small>'+o.id+'</small>')+(!probe?option('参与计算','obj.disabled',String(!!o.disabled),{false:'启用',true:'禁用'}):hint('测点采用所在单元的中心速度。'))+'<div class="actions"><button id="duplicate">'+svg(Copy)+'复制</button><button id="del" class="bad">'+svg(Trash2)+'删除</button></div>')
  }
  const ins=$('inspector'),scroll=ins.dataset.id===id+tab?ins.scrollTop:0;ins.innerHTML=str;ins.dataset.id=id+tab;ins.scrollTop=scroll
+ if(tab==='filter')wireFilter()
  if($('duplicate')){$('duplicate').onclick=duplicate;$('del').onclick=removeObj}
  if($('openSettings'))$('openSettings').onclick=()=>$('settings').click()
  if($('openReplay'))$('openReplay').onclick=()=>window.open('no3.html','_blank','noopener')
@@ -372,6 +471,7 @@ function inspect(){
 $('inspector').onchange=e=>{
  const el=e.target;if(!el.dataset.path)return
  const [tag,k,i]=el.dataset.path.split('.'),s=clone(scene)
+ if(tag==='tracking')s.tracking??=trackingDefaults(s.domain)
  const obj=tag==='obj'?s.objects.find(o=>o.id===selection):s[tag]
  let v=el.value
  if(el.type==='number'||el.type==='range')v=+v
@@ -383,7 +483,15 @@ $('inspector').onchange=e=>{
    if(i==='1')d.level*=v/s.domain.size[1]
    fitDomain(s,d)
  }else if(i===undefined)obj[k]=v;else obj[k][i]=v
+ if(tag==='tracking'){
+   const next=normalize(s)
+   clearTrial()
+   history.push(scene);if(history.length>30)history.shift()
+   future=[];scene=next;saved=false;hasEdits=true;controls();inspect()
+   return
+ }
  if(tag==='obj'){
+   if(k==='material')Object.assign(obj,medium(v))
    const path=i==null?k:k+'.'+i
    const c=s.controls.find(c=>c.targets.some(t=>(!t.scope||t.scope==='object')&&t.id===obj.id&&t.field===path))
    if(c){
@@ -602,7 +710,7 @@ document.addEventListener('keydown',e=>{
  else if(k===' '){e.preventDefault();toggle()}
  else if(['w','e','r','q'].includes(k))changeMode({w:'translate',e:'rotate',r:'scale',q:'select'}[k])
 })
-window.FlowLab={schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(run)toggle()},sample:atPoint,setDisplay}
+window.FlowLab={track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(run)toggle()},sample:atPoint,setDisplay}
 setDisplay('lines')
 if($('embedded'))setScene(JSON.parse($('embedded').textContent),{home:true,warm:true})
 else{

@@ -1,10 +1,12 @@
+import {transport} from './transport.js'
 import {meters,motionAt} from './project.js'
 import {grid,cellAt,center} from './grid.js'
 import {normalize} from './model.js'
 let mod
 export function simulation(scene){
  const s=normalize(scene),a=s.settings,free=a.motion!=='none'
- const {g,wet,src,jets,cells,warnings,maxSpeed,volume,actual}=grid(s)
+ const gridData=grid(s)
+ const {g,wet,src,jets,cells,warnings,maxSpeed,volume,actual,filters,hydraulic}=gridData
  const {step,nx,ny,nz,M,sy}=g,h=Math.min(...step)
  mod??=new WebAssembly.Module(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)))
  const f=new WebAssembly.Instance(mod,{env:{abort(){throw Error('计算中断')}}}).exports
@@ -12,6 +14,11 @@ export function simulation(scene){
  new Uint8Array(buf,ptr,M).set(wet)
  new Float64Array(buf,f.sourcePtr(),M).set(src)
  new Float64Array(buf,f.jetPtr(),4*M).set(jets)
+ if(filters.length){
+   const mediaPtr=f.mediaPtr()
+   const field=new Float64Array(f.memory.buffer,mediaPtr,M)
+   for(const {ids,rate} of filters)for(const id of ids)field[id]=rate
+ }
  const ptrData=f.setup()
  if(a.coarse&&!free&&cells.length>1){
    const start=cells.reduce((a,b)=>src[a]<src[b]?a:b)
@@ -73,9 +80,17 @@ export function simulation(scene){
      for(const i of ids){const v=faces[i]*sign;net+=v;reverse+=Math.max(0,-v)}
      return {id,name,center,meanNormalCms:ids.length?net/ids.length:null,areaCm2:area*ids.length,netLh:net*area*3.6,reverseLh:reverse*area*3.6}
    })
-   return {time,steps,extrema,minCms:min,sections,regions,volumeL:volume,grid:[nx,ny,nz],fluidCells:cells.length,maxCms:max,meanCms:sum/cells.length,slowPct:100*slow/cells.length,divRms:div,levelSpanMm:10*(hi-lo),ports:actual,probes:probeValues,warnings:[...warnings,...(hi+g.level>g.h?['预测液面超过容器顶部，未模拟溢流']:[])]}
+   const media=filters.map(({o,ids,axis,rate})=>{
+     let total=0
+     for(const i of ids)total+=axis[0]*data[3*i]+axis[1]*data[3*i+1]+axis[2]*data[3*i+2]
+     const depth=o.size['xyz'.indexOf(o.axis)],normalCms=total/ids.length
+     const flowLh=total*step[0]*step[1]*step[2]/depth*3.6
+     return {id:o.id,rate,normalCms,flowLh,headCm:rate*Math.abs(normalCms)*depth/981}
+   })
+   return {time,steps,extrema,hydraulic,media,minCms:min,sections,regions,volumeL:volume,grid:[nx,ny,nz],fluidCells:cells.length,maxCms:max,meanCms:sum/cells.length,slowPct:100*slow/cells.length,divRms:div,levelSpanMm:10*(hi-lo),ports:actual,probes:probeValues,warnings:[...warnings,...(hi+g.level>g.h?['预测液面超过容器顶部，未模拟溢流']:[])]}
  }
- return {get time(){return time},next,meta,data,result}
+ function track(config=s.tracking,replay=false){return transport(config,gridData,planes,faces,time,replay)}
+ return {get time(){return time},next,meta,data,result,track}
 }
 export function csv(g,wet,data){
  const rows=['x_cm,y_cm,z_cm,vx_cm_s,vy_cm_s,vz_cm_s,speed_cm_s']
@@ -85,7 +100,7 @@ export function csv(g,wet,data){
  }
  return rows.join('\n')
 }
-export function run(s,seconds){
+export function run(s,seconds,saveTrace=false){
  if(!(Number.isFinite(seconds)&&seconds>=0&&seconds<=180))throw Error('仿真时长应为 0 到 180 秒')
  const sim=simulation(s)
  let i=0
@@ -93,5 +108,8 @@ export function run(s,seconds){
    sim.next(seconds-sim.time)
    if(++i>80000)throw Error('超出 80000 步，请降低精度或缩短时长')
  }
- return {report:sim.result(),...sim.meta,data:sim.data}
+ const report=sim.result()
+ const experiment=seconds>0&&s.tracking?sim.track(s.tracking,saveTrace):null
+ if(experiment)report.tracking=experiment.results
+ return {report,...sim.meta,data:sim.data,replay:saveTrace?experiment:null}
 }

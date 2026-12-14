@@ -14,6 +14,8 @@ const guide=`# FlowLab 离线建模与验证工具
 5. 对最终文件重新运行 diagnose、node agent.mjs validate candidate.json 和 node agent.mjs run candidate.json - 0.2。最后一条是从静水短试算。需要正式比较时按用户要求统一网格和时长，使用 node agent.mjs run candidate.json field.csv 5。
 6. 交付可导入的完整 JSON、检查结果、修改记录、假设与警告。若环境不能运行 Node，明确说明未执行验证。短试算无法证明稳态、精度或实缸安全。此包不含工作台网页，page 命令仅适用于完整工程。
 
+滤材和鱼便可用 node agent.mjs template filtered 生成示例。media 的 resistance 单位 s⁻¹，clogging 和 capturePct 为 0–100 的百分数，后者按每厘米路径定义。tracking 的沉降和起动速度单位 cm/s，seconds 为冻结流场下的独立追踪时长。运行 run 时比较 report.tracking 中的 enteredPct 与 capturePct。hydraulics.curve 为 [L/h,cm] 数组，仅适用于单回路、无旁路的串联估算。
+
 当前工作台导出的包包含完整 current.json 及网格，分享前检查内容。通用包的样例为 example.json，不含用户项目。第三方声明随 agent.mjs 一并保留。
 `
 export function kit(agent,license,notice,scene){

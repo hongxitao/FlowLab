@@ -7,6 +7,7 @@ import {createInterface} from 'node:readline'
 import {template,edit,apiDoc,normalize} from './model.js'
 import {layout,fromText} from './layout.js'
 import {triangles} from './importer.js'
+import {traceExport} from './transport.js'
 import {run,csv} from './sim.js'
 const home=dirname(fileURLToPath(import.meta.url))
 const live=join(home,'agent-scene.json')
@@ -19,7 +20,7 @@ function apply(a){
  if(a.action==='schema')return {...apiDoc,projectSchema,example:template('channel')}
  let s=edit(a.scene||(!a.template?(currentScene()):null),a)
  if(a.action==='get')return s
- const r=run(s,a.seconds??(a.action==='simulate'?3:0))
+ const r=run(s,a.seconds??(a.action==='simulate'?3:0),a.action==='run'&&!!traceFile)
  if(a.action==='publish'){
    const tmp=live+'.'+process.pid
    writeFileSync(tmp,JSON.stringify({rev:Date.now(),scene:s}))
@@ -27,10 +28,10 @@ function apply(a){
  }
  return {scene:s,report:r.report,field:r}
 }
-const [cmd,input,outfile,seconds]=process.argv.slice(2)
+const [cmd,input,outfile,seconds,traceFile]=process.argv.slice(2)
 const print=x=>console.log(JSON.stringify(x))
 if(cmd==='mcp'){
- const tools=['schema','get','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
+ const tools=['schema','get','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},tracking:{type:'object',description:'Frozen-field particle experiment. Use template filtered or supply count, seconds, settling, lift, center, size, entry and returnId.'},hydraulics:{type:'object',description:'Series pump curve [L/h,cm] pairs, staticHead and pipeHead in cm'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
  for await(const line of createInterface({input:process.stdin})){
    let m
    try{
@@ -99,6 +100,11 @@ if(cmd==='mcp'){
      writeFileSync(outfile,html.replace('<body>',()=>'<body><script type="application/json" id="embedded">'+data+'</script>'))
    }
    if(cmd==='build'&&outfile)writeFileSync(outfile,JSON.stringify(r.scene,null,2))
+   if(cmd==='run'&&traceFile){
+     if(!r.field.replay)throw Error('导出颗粒轨迹需要 tracking 设置与正的水流仿真时长')
+     if(outfile&&resolve(traceFile)===resolve(outfile))throw Error('请分开保存流场 CSV 与轨迹 JSON')
+     writeFileSync(traceFile,JSON.stringify(traceExport(r.scene,r.field.replay)),{flag:'wx'})
+   }
    if(cmd==='run'&&outfile&&outfile!=='-')writeFileSync(outfile,csv(r.field.g,r.field.wet,r.field.data))
    print(cmd==='build'&&!outfile?r.scene:r.report)
  }

@@ -4,7 +4,11 @@ import {template,fitDomain,normalize,clamp} from './model.js'
 export function layout(d){
  if(d.preset==='rear')return normalize(rearTank(d))
  const s=template(d.preset||'tank')
- if(s.machine){
+ if(d.preset==='filtered'){
+   if(d.clogging!=null)s.objects.find(o=>o.id==='pad').clogging=d.clogging
+   if(d.settling!=null)s.tracking.settling=d.settling
+   if(d.flow!=null)for(const o of s.objects)if(o.type==='inlet'||o.type==='outlet')o.flow=d.flow
+ }else if(s.machine){
    if(d.volumeMl)s.domain.level=d.volumeMl/(Math.PI*.8*.8)
    for(let key of ['radius','angle','frequency','duration'])if(d[key]!=null)s.settings[key]=d[key]
  }else{

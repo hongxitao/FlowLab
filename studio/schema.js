@@ -10,13 +10,14 @@ const vec=list(number,3),size=list(positive,3)
 const when=(type,...required)=>({if:{properties:{type:{const:type}},required:['type']},then:{required}})
 const target=obj({
  scope:{enum:['object','domain','settings','measurement']},id,
- field:{type:'string',pattern:'^(flow|diameter|drag|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
+ field:{type:'string',pattern:'^(flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
  scale:{type:'number',not:{const:0}},offset:number
 },['field'])
 const enabled={name:text,disabled:bool,hidden:bool,id}
 const geometry=obj({...enabled,
- type:{enum:['inlet','outlet','pump','box','cylinder','cone','sphere','rock','plant','polygon','pipe','mesh','probe']},
+ type:{enum:['media','inlet','outlet','pump','box','cylinder','cone','sphere','rock','plant','polygon','pipe','mesh','probe']},
  role:{enum:['solid','void','water','reference']},position:vec,size:list(range(.0001,1e5),3),rotation:vec,
+ material:{enum:['floss','sponge','rings','custom']},axis:{enum:['x','y','z']},resistance:range(0,500),clogging:range(0,100),capturePct:range(0,100),
  flow:range(0,1e8),diameter:range(.0001,1e4),inner:range(.01,.99),
  color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},opacity:range(0,1),drag:range(0,100),skimmer:range(0,100),
  spray:obj({holes:range(2,60,'integer'),length:range(.1,10000),bodyRadius:range(.01,1000)},['holes','length']),
@@ -45,6 +46,8 @@ export const projectSchema={
  description:'完整项目，厘米、秒、度、L/h。原点在左后下，X 向右、Y 向上、Z 向前。位置是中心，尺寸为长、高、宽。引用、连通性和几何约束另用 diagnose 检查。',
  ...obj({version:{const:1},name:text,
    domain:obj({shape:{enum:['box','cylinder','custom']},size:list(range(.01,1e5),3),level:range(.001,1e5)},['shape','size','level']),
+   hydraulics:obj({curve:list(list(range(0,1e6),2),2,32),staticHead:range(0,1e5),pipeHead:range(0,1e5)},['curve']),
+   tracking:obj({count:range(1,3000,'integer'),seconds:range(.1,300),seed:range(0,2147483647,'integer'),release:{enum:['volume','point','bottom']},center:vec,size,settling:range(0,50),lift:range(0,100),entry:text,returnId:text}),
    objects:list(ref('geometry'),0,350),settings:ref('settings'),measurements:list(ref('measure'),0,100),
    controls:list(ref('control'),0,80),values:{type:'object',additionalProperties:number},
    ui:obj({title:text,hint:text,display:{enum:['lines','particles','slice','off']},locate:{enum:['min','max']},

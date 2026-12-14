@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "description": "三维水体流场快速模拟",
   "scripts": {
-    "test": "node studio/verify.mjs && node studio/verify-diagnostics.mjs",
+    "test": "node studio/verify.mjs && node studio/verify-diagnostics.mjs && node studio/verify-filter.mjs",
     "build": "asc studio/fluid.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o studio/fluid.wasm && node studio/build.mjs",
     "start": "node serve.mjs",
-    "browser": "node studio/check.cjs && node studio/check-modeling.cjs && node studio/check-diagnostics.cjs",
+    "browser": "node studio/check.cjs && node studio/check-modeling.cjs && node studio/check-diagnostics.cjs && node studio/check-filter.cjs",
     "classic": "asc src/solver.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o dist/solver.wasm && node build.mjs"
   },
   "keywords": [],

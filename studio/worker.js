@@ -18,6 +18,13 @@ function loop(){
  }catch(e){postMessage({error:e.message})}
 }
 onmessage=({data:m})=>{
+ if(m.track){
+   try{
+     const replay=sim.track(m.track,true)
+     postMessage({replay,seq:m.seq},[replay.paths.buffer,replay.states.buffer,replay.jumps.buffer])
+   }catch(e){postMessage({seq:m.seq,trackError:e.message})}
+   return
+ }
  clearTimeout(timer)
  try{
    speed=m.speed||1;until=m.until||0;budget=0

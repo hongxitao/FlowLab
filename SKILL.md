@@ -100,3 +100,10 @@ node dist/agent.mjs get
 ```
 
 gap 为下通板的底部净空，crest 为上翻板距底高度。flow 为回水量 L/h。回水出口 return 与泵吸口 pickup 需同步修改。使用 measurements 声明任意数量的断面，在 report.sections 读取有符号净流量。重命名物体时同步修改控件和测量的引用。选用 60 或 90 格，低分辨率可能漏掉板材。固定液位无法验证自动溢流、水位差、断电倒灌与泵匹配。复现工况见 rear/说明.md。
+
+## 鱼便、滤材与泵曲线
+
+- 读取 [过滤实验说明](FILTRATION.md)。优先用 `filtered` 模板快速搭一套带物理棉和陶瓷环的背滤。保留 `rear` 作为空仓。由项目指定的入滤断面必须朝向过滤区。只要到达吸口就算排出时，将 tracking.returnId 留空。
+- 使用 `node dist/agent.mjs run studio/projects/filtered.json - 8` 或 MCP `flow_simulate`。分别报告水流时刻和颗粒时长。检查 tracking 中 entered、captured、settled、moving、returned、exited。用 heatmap 的 XYZ 坐标区分主缸与滤仓积污。附带入滤统计口径，注明沉速和截留率是实测还是试算。
+- 只对单回路串联滤材使用 hydraulics。明显绕流时使用实测固定流量，核对每层的 media.flowLh 与断面净流量。不要把截留当成生化净化能力。
+- 命令行末尾可追加新文件路径保存轨迹，例如 `node dist/agent.mjs run scene.json - 8 traces.json`。对照组保持颗粒随机种子、投放区域、网格、求解和追踪时长相同。

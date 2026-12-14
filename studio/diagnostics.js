@@ -55,7 +55,7 @@ export function inspectProject(input,base){
    if('version' in a||'objects' in a)s=a
    else if(record(a.scene)&&Object.keys(a).length===1)s=a.scene
    else{
-     if(!['scene','template','domain','settings','design','description','ops','values','measurements','controls','ui','name'].some(k=>Object.hasOwn(a,k)))throw Error('没有找到项目字段或修改指令')
+     if(!['scene','template','domain','settings','design','description','ops','values','measurements','controls','ui','name','tracking','hydraulics'].some(k=>Object.hasOwn(a,k)))throw Error('没有找到项目字段或修改指令')
      if(a.design||a.description){a.scene=layout(a.design||fromText(a.description));delete a.template}
      s=compose(base,a)
    }

@@ -405,9 +405,9 @@ export class View{
        else if(o.style==='heater')heater(group,o)
        else{
          let geo=geometry(o)
-         const mat=o.opacity!=null&&o.role==='solid'?flat(o.color,o.opacity,{side:T.DoubleSide}):o.type==='rock'?rock(geo,o,random):o.role==='water'?flat(0x10c2e6,.21,{side:T.DoubleSide}):o.role==='void'?flat(0xe69231,.19,{wireframe:true}):standard(o.color||'#7394ad',{map:['sand','pink'].includes(o.id)?grain(random):null,side:T.DoubleSide})
+         const mat=o.opacity!=null&&(o.role==='solid'||o.type==='media')?flat(o.color,o.opacity,{side:T.DoubleSide}):o.type==='rock'?rock(geo,o,random):o.role==='water'?flat(0x10c2e6,.21,{side:T.DoubleSide}):o.role==='void'?flat(0xe69231,.19,{wireframe:true}):standard(o.color||'#7394ad',{map:['sand','pink'].includes(o.id)?grain(random):null,side:T.DoubleSide})
          mesh(group,geo,mat)
-         if(o.opacity!=null&&o.type==='box')group.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:o.color,transparent:true,opacity:.93})))
+         if(o.opacity!=null&&(o.type==='box'||o.type==='media'))group.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:o.color,transparent:true,opacity:.93})))
          if(o.id==='sand'||o.id==='pink'){
            const peb=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),standard(0xffffff,{flatShading:true}),o.id==='pink'?650:1150)
            for(let i=0;i<peb.count;i++){
@@ -461,6 +461,50 @@ export class View{
        p.setZ(i,data[3*g.M+x+z*g.sx])
      }
      p.needsUpdate=true
+   }
+   this.draw()
+ }
+ waste(frame,index=0,follow=-1){
+   if(!this.debris){this.debris=new T.Group();this.scene.add(this.debris)}
+   const group=this.debris
+   if(!frame){clean(group);this.draw();return}
+   const {results:{count},states,paths}=frame
+   if(!group.children.length){
+     const geo=new T.BufferGeometry()
+     for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(3*count),3))
+     const material=new T.PointsMaterial({size:10,vertexColors:true,transparent:true,depthTest:false,depthWrite:false,sizeAttenuation:false})
+     material.onBeforeCompile=shader=>{
+       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+         float d=length(gl_PointCoord-vec2(0.5));
+         if(d>0.49)discard;
+         if(d>0.38)outgoingLight=vec3(1.);
+         #include <opaque_fragment>`)
+     }
+     const points=new T.Points(geo,material)
+     points.frustumCulled=false;points.renderOrder=20;group.add(points)
+   }
+   const geo=group.children[0].geometry
+   const colors=[new T.Color('#f19711'),new T.Color('#d62d40'),new T.Color('#009068')]
+   let n=0
+   for(let k=index*count;k<(index+1)*count;k++){
+     if(states[k]===3)continue
+     geo.attributes.position.setXYZ(n,paths[k*3],paths[k*3+1],paths[k*3+2])
+     colors[states[k]].toArray(geo.attributes.color.array,3*n++)
+   }
+   geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true
+   if(group.children[1]){
+     const old=group.children[1];old.geometry.dispose();old.material.dispose();group.remove(old)
+   }
+   if(Number.isInteger(follow)&&follow>=0&&follow<count){
+     const line=[]
+     for(let j=0;j<index;j++){
+       const a=j*count+follow,b=a+count
+       if(states[a]!==0||states[b]===3||frame.jumps[b])continue
+       const p=new T.Vector3().fromArray(paths,a*3),q=new T.Vector3().fromArray(paths,b*3)
+       line.push(p,q)
+     }
+     const trail=new T.LineSegments(new T.BufferGeometry().setFromPoints(line),new T.LineBasicMaterial({color:0x6e23c8,transparent:true,depthTest:false}))
+     trail.renderOrder=22;group.add(trail)
    }
    this.draw()
  }

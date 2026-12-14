@@ -38,8 +38,40 @@ export function setup():usize{
  if(z<0.){z+=1;j-=sx}
  return mix(plane(j,x,z),plane(j+sy,x,z),y)
 }
+// Backward Euler Darcy drag. Face mobility must also weight both pressure
+// operators so incompressibility and the corrected velocities use the same flux.
+let drag=new StaticArray<f64>(0),mob=new StaticArray<f64>(0),porous:bool=false
+export function mediaPtr():usize{
+ porous=true
+ drag=new StaticArray<f64>(M);mob=new StaticArray<f64>(3*M)
+ return changetype<usize>(drag)
+}
+function mobility(dt:f64,xx:f64,yy:f64,zz:f64):void{
+ for(let t=0;t<=layers&&layers>1;t++)conduct[t]=0.
+ for(let k=0;k<n;k++){
+   const i=list[k]
+   for(let a=0;a<3;a++){
+     const j=i-(a==0?1:a==1?sy:sx)
+     if(!wet[j])continue
+     const w=1./(1.+.5*dt*(drag[i]+drag[j]))
+     mob[i+a*M]=w
+     if(layers>1&&levels[i]!=levels[j])conduct[min(levels[i],levels[j])]+=w*(a==0?xx:a==1?yy:zz)
+   }
+ }
+ for(let k=0;k<n;k++){
+   const i=list[k],y=i+M,z=y+M
+   const d=xx*(mob[i]+mob[i+1])+yy*(mob[y]+mob[y+sy])+zz*(mob[z]+mob[z+sx])+(free&&i/sy==K?2.*yy:0.)
+   diag[i]=d>0.?1./d:0.
+ }
+}
+@inline function neighbors(i:i32,xx:f64,yy:f64,zz:f64):f64{
+ if(!porous)return xx*(p[i+1]+p[i-1])+yy*(p[i+sy]+p[i-sy])+zz*(p[i+sx]+p[i-sx])
+ const y=i+M,z=y+M
+ return xx*(p[i+1]*mob[i+1]+p[i-1]*mob[i])+yy*(p[i+sy]*mob[y+sy]+p[i-sy]*mob[y])+zz*(p[i+sx]*mob[z+sx]+p[i-sx]*mob[z])
+}
 export function step(dt:f64,ax:f64,az:f64,alpha:f64,om:f64,radius:f64,iters:i32):f64{
  const ix=1./dx,iy=1./dy,iz=1./dz,xx=ix*ix,yy=iy*iy,zz=iz*iz
+ if(porous)mobility(dt,xx,yy,zz)
  const decay=1.-.08*dt
  // Reference surface with normal-gradient-zero contact line. Uniform inertial
  // acceleration and centrifugal potential are absorbed into modified pressure.
@@ -68,7 +100,7 @@ export function step(dt:f64,ax:f64,az:f64,alpha:f64,om:f64,radius:f64,iters:i32)
        const goal=.5*(jets[4*i+a+1]+jets[4*(i-s)+a+1])/rate
        v+=(goal-v)*min(.9,dt*rate)
      }
-     q[j]=v
+     q[j]=porous?v*mob[j]:v
    }
  }
  for(let k=0;k<n;k++){
@@ -80,16 +112,16 @@ export function step(dt:f64,ax:f64,az:f64,alpha:f64,om:f64,radius:f64,iters:i32)
    if(layers>1&&iter%6==0)coarseCorrect(xx,yy,zz)
    for(let k=0;k<n;k++){
      const i=list[(iter&1)?n-k-1:k]
-     const value=diag[i]*(rhs[i]+xx*(p[i+1]+p[i-1])+yy*(p[i+sy]+p[i-sy])+zz*(p[i+sx]+p[i-sx]))
+     const value=diag[i]*(rhs[i]+neighbors(i,xx,yy,zz))
      p[i]+=1.72*(value-p[i])
    }
  }
  let vmax=0.,mean=0.,cnt=0.
  for(let k=0;k<n;k++){
    const i=list[k]
-   if(wet[i-1])u[i]=q[i]-dt*ix*(p[i]-p[i-1])
-   if(wet[i-sy])u[i+M]=q[i+M]-dt*iy*(p[i]-p[i-sy])
-   if(wet[i-sx])u[i+2*M]=q[i+2*M]-dt*iz*(p[i]-p[i-sx])
+   if(wet[i-1])u[i]=q[i]-dt*(porous?mob[i]:1.)*ix*(p[i]-p[i-1])
+   if(wet[i-sy])u[i+M]=q[i+M]-dt*(porous?mob[i+M]:1.)*iy*(p[i]-p[i-sy])
+   if(wet[i-sx])u[i+2*M]=q[i+2*M]-dt*(porous?mob[i+2*M]:1.)*iz*(p[i]-p[i-sx])
    if(free&&i/sy==K){
      const j=i+M+sy
      u[j]=q[j]-2.*dt*iy*(surface[i%sy]-p[i])
@@ -147,7 +179,7 @@ function coarseCorrect(xx:f64,yy:f64,zz:f64):void{
  for(let t=1;t<=layers;t++)res[t]=0.
  for(let j=0;j<n;j++){
    const i=list[j]
-   res[levels[i]]+=rhs[i]+xx*(p[i+1]+p[i-1])+yy*(p[i+sy]+p[i-sy])+zz*(p[i+sx]+p[i-sx])-p[i]/diag[i]
+   res[levels[i]]+=rhs[i]+neighbors(i,xx,yy,zz)-p[i]/diag[i]
  }
  let sum=0.,correction=0.
  for(let t=1;t<=layers;t++){

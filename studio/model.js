@@ -1,5 +1,7 @@
+import {medium,validateFilter} from './filtration.js'
 import {migrate} from './migrate.js'
 import {validateProject,applyValues,definitions} from './project.js'
+import filtered from './projects/filtered.json' with {type:'json'}
 import rear from './projects/rear.json' with {type:'json'}
 import mytank from './projects/mytank.json' with {type:'json'}
 import channel from './projects/channel.json' with {type:'json'}
@@ -7,9 +9,9 @@ import tank from './projects/tank.json' with {type:'json'}
 import no3 from './projects/no3.json' with {type:'json'}
 import split from './projects/split.json' with {type:'json'}
 import waves from './projects/waves.json' with {type:'json'}
-export const catalog={rear,mytank,split,waves,tank,no3,channel}
+export const catalog={rear,mytank,filtered,split,waves,tank,no3,channel}
 import * as T from 'three'
-export const types={inlet:'进水口',outlet:'出水口',pump:'造流泵',rock:'造景石',plant:'水草',box:'长方体',cylinder:'圆柱',sphere:'球体',cone:'圆锥',polygon:'拉伸多边形',pipe:'管道',mesh:'导入网格',probe:'测点'}
+export const types={media:'滤材',inlet:'进水口',outlet:'出水口',pump:'造流泵',rock:'造景石',plant:'水草',box:'长方体',cylinder:'圆柱',sphere:'球体',cone:'圆锥',polygon:'拉伸多边形',pipe:'管道',mesh:'导入网格',probe:'测点'}
 export const modes={solid:'实体障碍',void:'切除实体',water:'流体区',reference:'参考模型'}
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export const isPort=o=>['inlet','outlet','pump'].includes(o.type)
@@ -22,6 +24,7 @@ export const meshType=o=>['rock','box','cylinder','sphere','cone','mesh','polygo
 export function defaults(type,s){
  const {size:[L,H,W],level}=s.domain, a=Math.min(L,W,level),d=a*.25
  const obj={type,position:[L*.5,d*.5,W*.5],size:[d,d,d],rotation:[0,0,0],role:meshType({type})?'solid':'reference'}
+ if(type==='media')Object.assign(obj,medium())
  if(type==='plant')obj.position[1]=0
  if(type==='polygon')obj.points=[[0,0],[1,0],[1,.4],[.5,1],[0,.6]]
  if(type==='pipe')Object.assign(obj,{inner:.73,size:[d,2*d,d],position:[L/2,d,W/2]})
@@ -59,7 +62,7 @@ export function normalize(src){
  const ids=new Set();let verts=0
  s.objects=s.objects.map((input,i)=>{
    check(Object.hasOwn(types,input.type),'未知类型 '+input.type)
-   const o={...defaults(input.type,s),...input}
+   const o={...defaults(input.type,s),...(input.type==='media'&&input.material&&['floss','sponge','rings','custom'].includes(input.material)?medium(input.material):{}),...input}
    if(!o.id)o.id=o.type+'-'+(i+1)
    check(typeof o.id==='string'&&/^[\w.-]{1,64}$/.test(o.id)&&!ids.has(o.id)&&o.id!=='domain','ID 重复或无效 '+o.id)
    ids.add(o.id);o.name=String(o.name||types[o.type]+' '+(i+1)).slice(0,64)
@@ -86,6 +89,7 @@ export function normalize(src){
    return o
  })
  if(s.rear||s.photo||s.machine&&!s.ui)migrate(s)
+ validateFilter(s)
  return validateProject(s)
 }
 export function edit(scene,request){return normalize(compose(scene,request))}
@@ -94,6 +98,14 @@ export function compose(scene,request){
  check(s,'请提供 scene 或 template')
  if(request.name)s.name=request.name
  for(const key of ['controls','measurements','ui'])if(request[key]!=null)s[key]=clone(request[key])
+ for(const key of ['tracking','hydraulics'])if(Object.hasOwn(request,key)){
+   const value=request[key]
+   if(value===null)delete s[key]
+   else{
+     check(typeof value==='object'&&!Array.isArray(value),key+' 应为对象')
+     s[key]={...s[key],...clone(value)}
+   }
+ }
 
  if(request.domain)Object.assign(s.domain,request.domain)
  if(request.settings)Object.assign(s.settings,request.settings)
@@ -101,7 +113,9 @@ export function compose(scene,request){
    let i=s.objects.findIndex(o=>o.id===a.id)
    if(a.op==='add')s.objects.push(a.object)
    else if(a.op==='clear')s.objects=[]
-   else if(a.op==='set'){check(i>=0,'找不到对象 '+a.id);Object.assign(s.objects[i],a.patch)}
+   else if(a.op==='set'){check(i>=0,'找不到对象 '+a.id);const o=s.objects[i]
+     if(o.type==='media'&&a.patch?.material&&o.material!==a.patch.material)Object.assign(o,medium(a.patch.material))
+     Object.assign(o,a.patch)}
    else if(a.op==='delete'){check(i>=0,'找不到对象 '+a.id);s.objects.splice(i,1)}
    else if(a.op==='array'){
      check(i>=0,'找不到阵列对象');let o=s.objects[i];number(a.count,2,100,'数量');triple(a.step,'阵列步长')
@@ -111,6 +125,7 @@ export function compose(scene,request){
  if(request.ops?.some(o=>['clear','delete'].includes(o.op))){
    const ids=new Set(s.objects.map(o=>o.id))
    s.controls=s.controls.filter(c=>c.targets.every(t=>t.scope&&t.scope!=='object'||ids.has(t.id)))
+   if(s.tracking?.returnId&&!ids.has(s.tracking.returnId))s.tracking.returnId=''
    for(const m of s.measurements)if(m.track&&!ids.has(m.track))delete m.track
  }
  if(request.values)applyValues(s,request.values)
@@ -119,7 +134,7 @@ export function compose(scene,request){
 export function geometry(o){
  let g
  switch(o.type){
- case 'box':g=new T.BoxGeometry();break
+ case 'media':case 'box':g=new T.BoxGeometry();break
  case 'sphere':g=new T.SphereGeometry(.5,32,20);break
  case 'cylinder':g=new T.CylinderGeometry(.5,.5,48);break
  case 'cone':g=new T.ConeGeometry(.5,40);break
@@ -161,7 +176,7 @@ export function fitDomain(s,newD){
  }
  s.domain=newD
 }
-export const apiDoc={version:1,...definitions,units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
+export const apiDoc={version:1,...definitions,units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
 
 // Split one filter head into flow-conserving subgrid ports. Keep these positions
 // identical in the renderer, the streamline seeds and the projection solver.

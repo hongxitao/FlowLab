@@ -16,10 +16,21 @@
 |文件|用途|
 |---|---|
 |studio/projects/rear.json|三仓背滤，两组底缝和板高联动|
+|studio/projects/filtered.json|三仓背滤、滤材阻力、鱼便追踪与截留|
 |studio/projects/mytank.json|照片草缸，雨淋管、双吸口和植被|
 |studio/projects/split.json|双支路，B 的流量自动取总量减 A|
 |studio/projects/waves.json|用关键帧给出水平加速度，并用控件调幅|
 |projects/five.json|独立五仓文件，任意 ID，网页无专属代码|
+
+### 过滤与颗粒
+
+对象类型 `media` 表示多孔滤材。可将 `resistance`、`clogging`、`capturePct` 绑定到项目控件。顶层 `tracking` 配置鱼便投放，`hydraulics` 配置单回路泵曲线。增量指令会合并这两项各自的一级字段，显式传 null 可删除对应配置。下例保留模板的入滤断面和回水口，改为底面投放。
+
+```json
+{"template":"filtered","values":{"clog":85},"tracking":{"release":"bottom","count":500,"seconds":90}}
+```
+
+浏览器底部显示菜单的「示踪点」只画流向。颗粒投放、回放和积污热力图在「过滤」页签。详见[过滤实验说明](FILTRATION.md)。
 
 ### 采样与测量
 

@@ -51,7 +51,11 @@ export function simulation(scene){
  if(free&&s.domain.shape==='custom')warnings.push('运动边界只作用于计算域顶部的液面')
  if(maxSpeed>600)warnings.push('射流速度过高，建议增大口径或减小流量')
  function next(limit=Infinity){
-   const dt=Math.min(free?waveDt:.04,.56*h/Math.max(.001,peak,gridData.maxSpeed),limit,boundary?boundary.next-time:Infinity)
+   const cap=Math.min(free?waveDt:.04,.56*h/Math.max(.001,peak,gridData.maxSpeed))
+   // Split the interval evenly. A tiny last step before a hydraulic sample
+   // amplifies the pressure warm start on the following projection.
+   const span=boundary?Math.min(limit,boundary.next-time):Infinity
+   const dt=Number.isFinite(span)?span/Math.max(1,Math.ceil(span/cap-1e-9)):Math.min(cap,limit)
    const t=time+.5*dt,q=t*freq
    let ax=0,az=0,alpha=0,omega=0
    if(a.motion==='timeline'){[ax,az,alpha,omega]=motionAt(a,t)}else if(free&&a.motion!=='none'&&(t<a.duration||!a.duration)){
@@ -109,6 +113,7 @@ export function simulation(scene){
      const flowLh=total*step[0]*step[1]*step[2]/depth*3.6
      return {id:o.id,rate,normalCms,flowLh,headCm:rate*Math.abs(normalCms)*depth/981}
    })
+   if(gridData.externalMedia)media.push(...gridData.externalMedia)
    let state
    if(link){
      const {depth,flow,spillL}=link.at(time)

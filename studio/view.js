@@ -403,7 +403,7 @@ export class View{
        else if(o.style==='heater')heater(group,o)
        else{
          let geo=geometry(o)
-         const mat=o.opacity!=null&&(o.role==='solid'||o.type==='media')?flat(o.color,o.opacity,{side:T.DoubleSide}):o.type==='rock'?rock(geo,o,random):o.role==='water'?flat(0x10c2e6,.21,{side:T.DoubleSide}):o.role==='void'?flat(0xe69231,.19,{wireframe:true}):standard(o.color||'#7394ad',{map:['sand','pink'].includes(o.id)?grain(random):null,side:T.DoubleSide})
+         const mat=o.opacity!=null&&(o.role==='solid'||o.role==='reference'||o.type==='media')?flat(o.color,o.opacity,{side:T.DoubleSide}):o.type==='rock'?rock(geo,o,random):o.role==='water'?flat(0x10c2e6,.21,{side:T.DoubleSide}):o.role==='void'?flat(0xe69231,.19,{wireframe:true}):standard(o.color||'#7394ad',{map:['sand','pink'].includes(o.id)?grain(random):null,side:T.DoubleSide})
          mesh(group,geo,mat)
          if(o.opacity!=null&&(o.type==='box'||o.type==='media'))group.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:o.color,transparent:true,opacity:.93})))
          if(o.id==='sand'||o.id==='pink'){
@@ -516,7 +516,7 @@ export class View{
  draw(){
    if(this.deferDraw||!this.s||!this.root)return
    this.renderer.render(this.scene,this.cam)
-   this.levelLayer?.labelsAtCamera()
+   const placed=this.levelLayer?.labelsAtCamera()
    if(this.levelMode)return
    let W=this.el.clientWidth,H=this.el.clientHeight
    const mark=document.getElementById('speedPin')
@@ -530,7 +530,19 @@ export class View{
      const X=(p.x+1)*W/2,Y=(1-p.y)*H/2
      el.style.display=this.whole||this.noLabels||X<5||X>W||Y<40||Y>H-36?'none':'flex'
      el.style.left=X+'px';el.style.top=Y+'px'
-     el.classList.toggle('flip',X>W*.6);el.classList.toggle('low',Y<130)
+     let flip=X>W*.6,low=Y<130
+     if(placed&&el.style.display!=='none'){
+       // Fit the port labels around the water-depth tags and each other.
+       const half=el.offsetWidth/2
+       let fits=false
+       for(const [left,below] of [[flip,low],[!flip,low],[flip,!low],[!flip,!low]]){
+         const x=X+(left?-.8:.8)*half,y=Y+(below?63:-36)
+         if(x<half||x>W-half||y<80||y>H-6||placed.some(([u,v,w=52])=>Math.abs(u-x)<w+half+4&&Math.abs(v-y)<32))continue
+         placed.push([x,y,half]);flip=left;low=below;fits=true;break
+       }
+       if(!fits)el.style.display='none'
+     }
+     el.classList.toggle('flip',flip);el.classList.toggle('low',low)
    }
  }
 }

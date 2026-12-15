@@ -19,6 +19,7 @@ export function validateFilter(s){
  const check=(ok,msg)=>{if(!ok)throw Error(msg)}
  const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b
  for(const o of s.objects)if(o.type==='media'){
+   check(o.networkOnly==null||typeof o.networkOnly==='boolean','networkOnly 应为布尔值')
    check(Object.hasOwn(materials,o.material)&&['x','y','z'].includes(o.axis)&&o.role==='reference','滤材需要材料、局部过水轴与 reference 用途')
    check(range(o.clogging,0,100)&&range(o.resistance,0,500)&&range(o.capturePct,0,100),'滤材阻力应为 0–500，堵塞和每厘米截留率为 0–100%')
  }

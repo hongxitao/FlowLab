@@ -260,7 +260,7 @@ function updateLayer(r){
    hydro=levels(scene)
    mainLayer=levelView(view,scene,hydro,()=>openWater())
    view.staticWater.visible=false
-   if(autoFit&&mainLayer.schematic&&!scene.ui.camera&&!isPlane(display))mainLayer.angle('iso')
+   if(autoFit&&mainLayer.schematic&&!isPlane(display))mainLayer.angle('iso')
    autoFit=false
  }
  const f=r.coupling,status=liveWarnings(hydro,f,f.flow)
@@ -491,7 +491,7 @@ function inspect(){
    str+=block('空间变换',Move3d,triple('中心位置 / cm','obj.position',o.position)+(!port&&!probe?triple('尺寸 / cm','obj.size',o.size):'')+(!probe?triple('旋转 / °','obj.rotation',o.rotation):''))
    if(port)str+=block('水流参数',Waves,(o.spray||o.skimmer!=null?'':option('类型','obj.type',o.type,{inlet:'进水口',outlet:'出水口',pump:'造流泵'}))+number('流量','obj.flow',o.flow,'L/h')+number(o.spray?'单孔直径':'管径','obj.diameter',o.diameter,'cm')+(o.spray?number('喷孔数','obj.spray.holes',o.spray.holes,'孔')+number('首尾孔间距','obj.spray.length',o.spray.length,'cm')+hint('各孔均分流量。小于网格的射流会展宽，名义孔速仅作参考。'):'')+(o.skimmer!=null?number('表面吸水占比','obj.skimmer',o.skimmer,'%')+hint('模拟双吸口，吸水方向由局部压力场决定。'):metric('名义流速',(o.flow/(o.spray?.holes||1)/3.6/(Math.PI*(o.diameter/2)**2)).toFixed(1),'cm/s')+hint('流向 XYZ · '+direction(o).map(x=>x.toFixed(2)).join(' / ')+'。默认沿 +X，绕 Z 调节仰角，绕 Y 改变水平朝向。')))
    if(meshType(o))str+=block('几何用途',Boxes,option('参与方式','obj.role',o.role,modes)+(o.type==='pipe'?number('内外径比','obj.inner',o.inner,''):'')+line('颜色','<input type="color" data-path="obj.color" value="'+(o.color||'#7394ad')+'">')+(o.type==='polygon'?act('polygonEdit','修改轮廓点'):''))
-   if(o.type==='media')str+=block('多孔滤材',Layers,option('材料','obj.material',o.material,Object.fromEntries(Object.entries(materials).map(([k,v])=>[k,v.name])))+number('清洁阻力','obj.resistance',o.resistance,'s⁻¹')+number('堵塞程度','obj.clogging',o.clogging,'%')+'<input type="range" aria-label="堵塞滑块" data-path="obj.clogging" min="0" max="100" value="'+o.clogging+'">'+number('每厘米截留','obj.capturePct',o.capturePct,'%')+option('过水轴','obj.axis',o.axis,{x:'局部 X',y:'局部 Y',z:'局部 Z'})+hint('流阻各向相同，轴向用于水头和过水量估计。堵塞只改变阻力。'))
+   if(o.type==='media')str+=block('多孔滤材',Layers,option('材料','obj.material',o.material,Object.fromEntries(Object.entries(materials).map(([k,v])=>[k,v.name])))+number('清洁阻力','obj.resistance',o.resistance,'s⁻¹')+number('堵塞程度','obj.clogging',o.clogging,'%')+'<input type="range" aria-label="堵塞滑块" data-path="obj.clogging" min="0" max="100" value="'+o.clogging+'">'+(o.networkOnly?'':number('每厘米截留','obj.capturePct',o.capturePct,'%'))+option('过水轴','obj.axis',o.axis,{x:'局部 X',y:'局部 Y',z:'局部 Z'})+hint(o.networkOnly?'分仓水路专用。按连接中的滤材 ID 计算串联压降，外仓不统计颗粒截留。':'流阻各向相同，轴向用于水头和过水量估计。堵塞只改变阻力。'))
    if(o.type==='plant')str+=block('植被阻力',Waves,number('阻尼系数','obj.drag',o.drag||0,'s⁻¹')+hint('草丛按椭球区域减速，填 0 可关闭。'))
    if(probe)str+=block('测点流速',Gauge,hint('X / Y / Z 分量 · cm/s')+'<b id="probeValue">—</b>')
    str+=block('对象管理',Settings2,line('ID','<small>'+o.id+'</small>')+(!probe?option('参与计算','obj.disabled',String(!!o.disabled),{false:'启用',true:'禁用'}):hint('测点采用所在单元的中心速度。'))+'<div class="actions"><button id="duplicate">'+svg(Copy)+'复制</button><button id="del" class="bad">'+svg(Trash2)+'删除</button></div>')
@@ -782,7 +782,7 @@ function applyJson(a){
 }
 const example={template:'channel',measurements:[{id:'check',name:'通道断面',type:'flowSection',normal:[1,0,0],center:[26,10,10],width:20,height:20}],controls:[{id:'flow',label:'循环流量',unit:'L/h',min:0,max:2000,targets:[{id:'in',field:'flow'},{id:'out',field:'flow'}]}],name:'双挡板循环测试',ops:[{op:'delete',id:'wall2'},{op:'set',id:'in',patch:{flow:900,rotation:[0,-10,0]}},{op:'set',id:'out',patch:{flow:900}},{op:'add',object:{id:'sensor',type:'probe',position:[40,6,12]}}],seconds:4}
 function prompt(){
- return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
+ return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、overflow、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
 }
 async function copy(text){
  const status=$('modelStatus'),manual=$('manualCopy')

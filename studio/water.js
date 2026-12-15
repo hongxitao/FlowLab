@@ -171,6 +171,9 @@ export function network(s,w=s.water){
    if(q.wetBoth!=null)check(k==='siphon'&&typeof q.wetBoth==='boolean'&&(!q.wetBoth||(q.cutoff??0)<=tanks[ids.get(q.to)].height),'双端保水条件无效')
    if(q.primed!=null)check(typeof q.primed==='boolean','primed 应为布尔值')
    range(q.cd??.62,.001,1,'流量系数')
+   if(q.path!=null)check(['weir','opening','pump','loop','siphon'].includes(k)&&!q.wetBoth&&
+     Array.isArray(q.path)&&q.path.length>=2&&q.path.length<=64&&q.path.every(p=>Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e5)),
+     q.id+' 的 path 应为 2–64 个 [X, 标高, Z] 坐标')
    if(q.media!=null)check(k==='opening'&&Array.isArray(q.media)&&q.media.length<=32&&q.media.every(id=>obj(s,id)?.type==='media'),'开口需引用启用的滤材')
    if(q.reverseId!=null)check(k==='backflow'&&['inlet','outlet'].includes(obj(s,q.reverseId)?.type),'倒灌水口不存在')
    if(q.length!=null||q.lossK!=null){
@@ -224,11 +227,12 @@ function coefficient(q){
  if(!a||(!q.length&&!q.lossK))return cd
  return 1/Math.sqrt(cd**-2+pipeK(q,a))
 }
+export function mediaSlope(o){
+ const d=o.size['xyz'.indexOf(o.axis)],area=o.size.reduce((x,y)=>x*y)/d
+ return resistance(o)*d/(981*area)
+}
 function loss(s,q){
- return (q.media||[]).reduce((sum,id)=>{
-   const o=obj(s,id),d=o.size['xyz'.indexOf(o.axis)],a=o.size.reduce((x,y)=>x*y)/d
-   return sum+resistance(o)*d/(981*a)
- },0)
+ return (q.media||[]).reduce((sum,id)=>sum+mediaSlope(obj(s,id)),0)
 }
 const labels={stop:'停电',restart:'来电',spill:'溢水',dry:'吸口露出 / 停流',break:'断虹吸',unprimed:'未灌水',stall:'扬程不足'}
 export function levels(s,w=s.water??defaultsWater(s),initialOnly=false,spacing=Infinity){

@@ -12,12 +12,13 @@ import split from './projects/split.json' with {type:'json'}
 import waves from './projects/waves.json' with {type:'json'}
 import side from './projects/side.json' with {type:'json'}
 import tote from './projects/tote.json' with {type:'json'}
+import overflow from './projects/overflow.json' with {type:'json'}
 import backpack from './projects/backpack.json' with {type:'json'}
 import pond1 from './projects/pond1.json' with {type:'json'}
 import pond2 from './projects/pond2.json' with {type:'json'}
 import pond3 from './projects/pond3.json' with {type:'json'}
 import pond4 from './projects/pond4.json' with {type:'json'}
-export const catalog={rear,pond1,pond2,pond3,pond4,mytank,filtered,side,tote,backpack,split,waves,tank,no3,channel}
+export const catalog={rear,pond1,pond2,pond3,pond4,mytank,filtered,side,tote,overflow,backpack,split,waves,tank,no3,channel}
 import * as T from 'three'
 export const types={media:'滤材',inlet:'进水口',outlet:'出水口',pump:'造流泵',rock:'造景石',plant:'水草',box:'长方体',cylinder:'圆柱',sphere:'球体',cone:'圆锥',polygon:'拉伸多边形',pipe:'管道',mesh:'导入网格',probe:'测点'}
 export const modes={solid:'实体障碍',void:'切除实体',water:'流体区',reference:'参考模型'}

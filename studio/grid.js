@@ -75,8 +75,8 @@ export function grid(s,dynamic=false){
    regions.push({count:queue.length,in:0,out:0})
  }
  const vol=step[0]*step[1]*step[2]
- const filters=[],layer=s.objects.some(o=>o.type==='media'&&!o.disabled)?new Uint16Array(M):null
- for(const o of s.objects.filter(o=>o.type==='media'&&!o.disabled)){
+ const filters=[],layer=s.objects.some(o=>o.type==='media'&&!o.disabled&&!o.networkOnly)?new Uint16Array(M):null
+ for(const o of s.objects.filter(o=>o.type==='media'&&!o.disabled&&!o.networkOnly)){
    const ids=[...new Set(raster(o,g).filter(i=>wet[i]))]
    if(!ids.length)gridError(o.name+' 未覆盖水域网格，请检查位置或加密网格',o)
    const axis=vec([0,0,0]);axis[o.axis]=1;axis.applyEuler(rotation(o))

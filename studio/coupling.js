@@ -1,6 +1,6 @@
 // The hydraulic graph supplies branch discharges. Their signed sums are the
 // free-surface fluxes for the 3D projection, one per chamber, in cm³/s.
-import {levels,waterAt,portRates} from './water.js'
+import {levels,waterAt,portRates,mediaSlope as resistanceSlope} from './water.js'
 import {center} from './grid.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export function coupling(s,grid){
@@ -24,6 +24,10 @@ export function coupling(s,grid){
      if(dist<best){owner[x+z*sx]=a.i;best=dist}
    }
  }
+ const external=links.flatMap((link,j)=>(link.media||[]).filter(id=>objects.get(id).networkOnly).map(id=>{
+   const o=objects.get(id),depth=o.size['xyz'.indexOf(o.axis)]
+   return {id,j,link:link.id,slope:resistanceSlope(o),area:o.size.reduce((x,y)=>x*y)/depth}
+ }))
  const mediaSlope=hydraulic.mediaHeadCm/(hydraulic.ratedLh||1)
  const basePorts=grid.ports.map(p=>({...p,original:p.active}))
  const bound=portRates(links,model.frames[0].flow)
@@ -125,7 +129,11 @@ export function coupling(s,grid){
    }
    const pump=links.findIndex(q=>q.type==='pump'||q.type==='loop')
    hydraulic.flowLh=pump<0?actual.reduce((a,p)=>a+(p.type==='inlet'?p.flow:0),0):f.flow[pump]
-   hydraulic.mediaHeadCm=mediaSlope*hydraulic.flowLh
+   grid.externalMedia=external.map(({id,j,link,slope,area})=>{
+     const flowLh=f.flow[j]
+     return {id,link,networkOnly:true,flowLh,normalCms:flowLh/(3.6*area),headCm:slope*Math.abs(flowLh)/3.6}
+   })
+   hydraulic.mediaHeadCm=grid.externalMedia.reduce((sum,m)=>sum+m.headCm,mediaSlope*hydraulic.flowLh)
    hydraulic.mode='coupled'
    grid.maxSpeed=max
    lastTime=time

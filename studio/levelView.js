@@ -27,7 +27,7 @@ export function levelView(view,scene,report,choose){
  const byId=id=>tanks.find(t=>t.id===id)
  const remote=tanks.find(t=>t!==main&&t.base+t.height<main.base&&t.schematic)
  const upper=tanks.find(t=>t!==main&&t.base>main.base+main.height)
- const plumbing=!!(remote||upper||tanks.some(t=>t.schematic)||report.links.some(l=>l.type==='loop'))
+ const plumbing=!!(remote||upper||tanks.some(t=>t.schematic)||report.links.some(l=>l.type==='loop'||l.path))
  const routes=[],hidden=[],arrows=[]
  for(const q of report.links){
    for(const id of [q.intake,q.returnId])if(id)view.map.get(id)?.traverse(obj=>{
@@ -110,7 +110,7 @@ export function levelView(view,scene,report,choose){
      mark.rotation.x=Math.PI/2;mark.renderOrder=9
      markers.push({q,part:mark,alarmOnly:true})
    }
-   if(q.type==='weir'&&q.limitArea&&a!==main){
+   if(!q.path&&q.type==='weir'&&q.limitArea&&a!==main){
      const r=Math.min(a.w*.14,Math.sqrt(q.limitArea/Math.PI))
      const y=a.base+q.crest
      if(q.crest>0)mesh(new T.CylinderGeometry(r,r,q.crest,16),new T.MeshStandardMaterial({color:0x60798b}),a.x+a.w*.28,y-q.crest/2,a.z)
@@ -124,13 +124,14 @@ export function levelView(view,scene,report,choose){
    const back=report.links.find(l=>l.type==='backflow'&&l.from===q.to&&l.to===q.from&&(!l.reverseId||[q.intake,q.returnId].includes(l.reverseId)))
    routes.push({arrow,path,idx:report.links.indexOf(q),reverse:report.links.indexOf(back),q})
  }
- function route(q,points,r){
+ function route(q,points,r,open=false){
    const path=new T.CurvePath()
    const corners=points.map(p=>v(...p)).filter((p,i,a)=>!i||p.distanceTo(a[i-1])>.001)
-   const mat=new T.MeshStandardMaterial({color:0x425d71})
+   const mat=open?null:new T.MeshStandardMaterial({color:0x425d71})
    for(let j=0;j<corners.length-1;j++){
      const a=corners[j],b=corners[j+1],axis=b.clone().sub(a)
      path.add(new T.LineCurve3(a,b))
+     if(open)continue
      const m=mesh(new T.CylinderGeometry(r,r,axis.length(),18),mat,...a.clone().lerp(b,.5).toArray())
      m.quaternion.setFromUnitVectors(v(0,1,0),axis.normalize())
      if(j>0)mesh(new T.SphereGeometry(r*1.12,16,12),mat,...a.toArray())
@@ -144,6 +145,21 @@ export function levelView(view,scene,report,choose){
    const pos=id=>scene.objects.find(o=>o.id===id)?.position
    const p=pos(q.intake),t=pos(q.returnId)
    const r=Math.min(1,main.w*.022,a.d*.075,b.w*.07,Math.sqrt((q.limitArea||q.area||10)/Math.PI))
+   // Optional route in project coordinates, with Y relative to the hydraulic datum.
+   // Bound mouths follow edits. Open channels get a direction marker only.
+   if(q.path){
+     const points=q.path.slice()
+     if(p)points.unshift([p[0],origin+p[1],p[2]])
+     if(t)points.push([t[0],origin+t[1],t[2]])
+     const open=q.type==='opening'||(q.type==='weir'&&!q.limitArea)
+     route(q,points,open?Math.min(1,extent*.01):r,open)
+     if(q.type==='pump'&&!p){
+       const [x,y,z]=points[0]
+       mesh(new T.BoxGeometry(r*7,r*6,r*7),new T.MeshStandardMaterial({color:0x293e50}),x,y,z)
+       for(const m of markers)if(m.q===q)m.part.position.set(x,a.base+(q.cutoff??0),z)
+     }
+     continue
+   }
    if(q.type==='pump'||q.type==='loop'){
      if(!plumbing&&!p&&!t)continue
      const start=p?[p[0],origin+p[1],p[2]]:[a.x-a.w*.28,a.base+(q.cutoff??0),a.z]
@@ -182,6 +198,7 @@ export function levelView(view,scene,report,choose){
        placed.push([x,y])
      }
    }
+   return placed
  }
  function resize(){
    if(disposed||!framing||!host.clientWidth||!host.clientHeight)return false
@@ -197,7 +214,7 @@ export function levelView(view,scene,report,choose){
    cam.updateProjectionMatrix();return true
  }
  function angle(name){
-   const dir={iso:rear?[.5,.44,-1]:[.47,.35,1],front:[0,0,1],rear:[0,.08,-1],top:[0,1,.00001],side:[1,.06,0]}[name]
+   const dir={iso:scene.ui.camera||(rear?[.5,.44,-1]:[.47,.35,1]),front:[0,0,1],rear:[0,.08,-1],top:[0,1,.00001],side:[1,.06,0]}[name]
    framing=size
    controls.target.copy(center);cam.zoom=1
    cam.position.copy(center).add(v(...dir).normalize().multiplyScalar(size.length()*3))

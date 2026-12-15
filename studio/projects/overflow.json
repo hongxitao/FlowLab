@@ -1,0 +1,61 @@
+{
+  "version":1,
+  "name":"传统溢流底滤 · 右侧双进水",
+  "domain":{"shape":"box","size":[90,50,40],"level":45.6},
+  "settings":{"resolution":45,"surface":"fixed"},
+  "objects":[
+    {"id":"return","type":"inlet","name":"鸭嘴回水","position":[72,42,20],"rotation":[0,180,-6],"flow":1800,"diameter":4.5},
+    {"id":"drain","type":"outlet","name":"溢流立管","position":[85,44,30],"rotation":[0,0,-90],"flow":1800,"diameter":4.5},
+    {"id":"screen","type":"box","name":"右侧溢流隔板","position":[79,23,20],"size":[2,38,40],"color":"#274258","opacity":0.52},
+    {"id":"guard","type":"box","name":"滑动挡沙板","position":[79,1,20],"size":[2,2,40],"color":"#344c5c","opacity":0.82},
+    {"id":"rearPost","type":"box","name":"后封边","position":[79,26,5],"size":[2,48,10],"color":"#26435a","opacity":0.42},
+    {"id":"frontPost","type":"box","name":"前封边","position":[79,26,35],"size":[2,48,10],"color":"#26435a","opacity":0.42},
+    {"id":"lipTop","type":"box","role":"reference","name":"鸭嘴上沿","position":[72.5,43.35,20],"size":[4,0.35,9],"rotation":[0,0,6],"color":"#294254"},
+    {"id":"lipBottom","type":"box","role":"reference","name":"鸭嘴下沿","position":[72.5,40.65,20],"size":[4,0.35,9],"rotation":[0,0,6],"color":"#294254"},
+    {"id":"valve","type":"cylinder","role":"reference","name":"下水调节阀","position":[46,-14,30],"size":[5,7,5],"rotation":[0,0,90],"color":"#bb5234"},
+    {"id":"handle","type":"box","role":"reference","name":"阀柄","position":[46,-10.8,30],"size":[10,1.3,2.5],"color":"#d86031"},
+    {"id":"tray","type":"box","role":"reference","name":"干湿分离滴流盒","position":[19, -30,20],"size":[23,7,33],"color":"#557b91","opacity":0.24},
+    {"id":"pad","type":"media","networkOnly":true,"name":"滴流盒滤棉","material":"floss","position":[19,-30,20],"size":[22,4,32],"opacity":0.65},
+    {"id":"foam","type":"media","networkOnly":true,"name":"首仓生化棉","material":"sponge","position":[19,-56,20],"size":[21,15,32],"opacity":0.45},
+    {"id":"rings","type":"media","networkOnly":true,"name":"培菌仓陶瓷环","material":"rings","position":[51,-57,20],"size":[24,14,32],"opacity":0.44},
+    {"id":"heater","type":"box","name":"加热棒 · 示意","role":"reference","style":"heater","position":[19,-48,35],"size":[2.5,18,2],"rotation":[0,0,90],"color":"#2c3945"},
+    {"id":"under1","type":"box","role":"reference","name":"首仓下通板","position":[31,-50.5,20],"size":[1,31,34],"color":"#456072","opacity":0.54},
+    {"id":"over","type":"box","role":"reference","name":"上翻板","position":[37,-57.5,20],"size":[1,25,34],"color":"#456072","opacity":0.54},
+    {"id":"under2","type":"box","role":"reference","name":"泵仓下通板","position":[65,-50.5,20],"size":[1,31,34],"color":"#456072","opacity":0.54}
+  ],
+  "water":{
+    "preset":"custom","coupled":true,"seconds":120,"stopAt":30,"restartAt":70,"warnCm":1,
+    "tanks":[
+      {"id":"main","name":"主缸","rect":[0,0,78,40],"base":70,"height":50,"level":45.6,"area":3120},
+      {"id":"tower","name":"溢流井","rect":[80,0,10,40],"base":70,"height":50,"level":45.55,"area":400},
+      {"id":"first","name":"物理仓","rect":[7.5,3,23,34],"height":35,"level":26.4,"area":782,"schematic":true},
+      {"id":"rise","name":"上升道","rect":[31.5,3,5,34],"height":35,"level":26.0,"area":170,"schematic":true},
+      {"id":"bio","name":"培菌仓","rect":[37.5,3,27,34],"height":35,"level":21.5,"area":918,"schematic":true},
+      {"id":"end","name":"泵仓","rect":[65.5,3,17,34],"height":35,"level":21.4,"area":578,"schematic":true}
+    ],
+    "links":[
+      {"id":"upper","type":"opening","from":"main","to":"tower","area":160,"sill":42,"height":8,"path":[[74,114,24],[83,114,24]]},
+      {"id":"lower","type":"opening","from":"main","to":"tower","area":40,"sill":2,"height":2,"path":[[74,73,20],[85,73,20],[85,111,20]]},
+      {"id":"down","type":"weir","from":"tower","to":"first","intake":"drain","width":14,"crest":44,"limitArea":5,"path":[[85,56,30],[19,56,30],[19,46,30]]},
+      {"id":"under","type":"opening","from":"first","to":"rise","area":136,"height":4,"media":["pad","foam"],"path":[[19,40,30],[19,2,30],[34,2,30],[34,25,30]]},
+      {"id":"spillway","type":"weir","from":"rise","to":"bio","width":34,"crest":25,"path":[[34,25.5,30],[50,25.5,30],[50,21,30]]},
+      {"id":"underBio","type":"opening","from":"bio","to":"end","area":136,"height":4,"media":["rings"],"path":[[50,21,30],[50,2,30],[74,2,30],[74,6,30]]},
+      {"id":"pump","type":"pump","from":"end","to":"main","returnId":"return","flow":1800,"cutoff":6,"path":[[74,6,12],[74,49,12],[85,49,12],[85,112,12],[85,112,20]]},
+      {"id":"back","type":"backflow","from":"main","to":"end","reverseId":"return","area":3.14,"cutoff":42,"length":115,"friction":0.03,"lossK":3}
+    ]
+  },
+  "controls":[
+    {"id":"flow","label":"回水泵流量","unit":"L/h","min":0,"max":6000,"targets":[{"scope":"link","id":"pump","field":"flow"},{"id":"return","field":"flow"},{"id":"drain","field":"flow"}]},
+    {"id":"angle","label":"鸭嘴仰角","unit":"°","min":-45,"max":5,"targets":[{"id":"return","field":"rotation.2"},{"id":"lipTop","field":"rotation.2","scale":-1},{"id":"lipBottom","field":"rotation.2","scale":-1}]},
+    {"id":"gap","label":"底部进水缝","unit":"cm","min":2,"max":6,"targets":[{"scope":"link","id":"lower","field":"height"},{"scope":"link","id":"lower","field":"area","scale":20},{"id":"screen","field":"size.1","scale":-1,"offset":40},{"id":"screen","field":"position.1","scale":0.5,"offset":22}]},
+    {"id":"valve","label":"下水阀净面积","unit":"cm²","min":0.5,"max":10,"targets":[{"scope":"link","id":"down","field":"limitArea"}]},
+    {"id":"clog","label":"滤棉堵塞","unit":"%","min":0,"max":100,"targets":[{"id":"pad","field":"clogging"}]},
+    {"id":"break","label":"回水破虹吸高度","unit":"cm","min":42,"max":45.5,"targets":[{"scope":"link","id":"back","field":"cutoff"}]}
+  ],
+  "measurements":[
+    {"id":"top","type":"flowSection","name":"上进水窗","normal":[1,0,0],"center":[79,46,20],"width":20,"height":8},
+    {"id":"bottom","type":"flowSection","name":"下进水窗","normal":[1,0,0],"center":[79,5,20],"width":20,"height":6},
+    {"id":"floor","type":"speedRegion","name":"主缸底部 4 cm","center":[39,2,20],"size":[78,4,40]}
+  ],
+  "ui":{"camera":[0.19,0.18,1],"title":"传统溢流底滤","hint":"右侧上下窗通入溢流井，越堰后重力下水。点「测试」看 30 秒停泵、70 秒复电。底缸按分仓水量计算，滴流盒滤棉按等效串联阻力估算。"}
+}

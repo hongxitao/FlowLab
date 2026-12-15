@@ -16,7 +16,7 @@ const guide=`# FlowLab 离线建模与验证工具
 
 滤材和鱼便可用 node agent.mjs template filtered 生成示例。media 的 resistance 单位 s⁻¹，clogging 和 capturePct 为 0–100 的百分数，后者按每厘米路径定义。tracking 的沉降和起动速度单位 cm/s，seconds 为冻结流场下的独立追踪时长。运行 run 时比较 report.tracking 中的 enteredPct 与 capturePct。hydraulics.curve 为 [L/h,cm] 数组，仅适用于单回路、无旁路的串联估算。
 
-水量试验用 node agent.mjs levels draft.json。可从 side、tote、backpack 模板起步。water.preset 可选 loop、hob、tray、rearbox、sidebox、ports、rear、sump、siphon、backpack、custom。设置 water.coupled 为 true 后，run 使用分仓水深及有符号流量更新三维边界。water.particles 为 true 时读取 report.coupling.particles。自定义水路用 intake、returnId 和 reverseId 绑定吸口、回水口和倒流口。
+水量试验用 node agent.mjs levels draft.json。可从 side、tote、overflow、backpack 模板起步。water.preset 可选 loop、hob、tray、rearbox、sidebox、ports、rear、sump、siphon、backpack、custom。设置 water.coupled 为 true 后，run 使用分仓水深及有符号流量更新三维边界。water.particles 为 true 时读取 report.coupling.particles。自定义水路用 intake、returnId 和 reverseId 绑定吸口、回水口和倒流口。
 
 当前工作台导出的包包含完整 current.json 及网格，分享前检查内容。通用包的样例为 example.json，不含用户项目。第三方声明随 agent.mjs 一并保留。
 `

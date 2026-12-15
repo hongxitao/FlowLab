@@ -17,7 +17,7 @@ const enabled={name:text,disabled:bool,hidden:bool,id}
 const geometry=obj({...enabled,
  type:{enum:['media','inlet','outlet','pump','box','cylinder','cone','sphere','rock','plant','polygon','pipe','mesh','probe']},
  role:{enum:['solid','void','water','reference']},position:vec,size:list(range(.0001,1e5),3),rotation:vec,
- material:{enum:['floss','sponge','rings','custom']},axis:{enum:['x','y','z']},resistance:range(0,500),clogging:range(0,100),capturePct:range(0,100),
+ networkOnly:bool,material:{enum:['floss','sponge','rings','custom']},axis:{enum:['x','y','z']},resistance:range(0,500),clogging:range(0,100),capturePct:range(0,100),
  flow:range(0,1e8),diameter:range(.0001,1e4),inner:range(.01,.99),
  color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},opacity:range(0,1),drag:range(0,100),skimmer:range(0,100),
  spray:obj({holes:range(2,60,'integer'),length:range(.1,10000),bodyRadius:range(.01,1000)},['holes','length']),
@@ -51,7 +51,7 @@ export const projectSchema={
      area:positive,flow:range(0,1e7),capturePct:range(0,100),cutoff:number,base:number,sumpArea:positive,sumpHeight:positive,sumpLevel:number,
      uDiameter:positive,boxArea:positive,retention:number,mouth:number,diameter:positive,width:positive,crest:number,primed:bool,breakLevel:number,returnDiameter:range(0,500),
      tanks:list(obj({id,name:text,rect:list(number,4),round:bool,schematic:bool,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),
-     links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,reverseId:id,diameter:positive,length:number,lossK:number,friction:number,
+     links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,reverseId:id,path:list(vec,2,64),diameter:positive,length:number,lossK:number,friction:number,
        flow:number,cutoff:number,cd:number,area:positive,sill:number,height:positive,width:positive,crest:number,limitArea:positive,wetBoth:bool,
        capturePct:number,primed:bool,media:list(id,0,32)},['id','type']),0,80)
    },['preset']),

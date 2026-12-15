@@ -5,8 +5,8 @@
     {"id":"in","type":"inlet","name":"底滤回水","position":[5,29,5],"rotation":[0,-10,-10],"flow":950,"diameter":2.5},
     {"id":"out","type":"outlet","name":"背包吸水","position":[54,31,5],"flow":950,"diameter":4}
   ],
-  "water":{"preset":"backpack","seconds":180,"base":75,"stopAt":20,"restartAt":55,"sumpArea":800,"sumpHeight":35,"sumpLevel":20,
+  "water":{"preset":"backpack","coupled":true,"seconds":180,"base":75,"stopAt":20,"restartAt":55,"sumpArea":800,"sumpHeight":35,"sumpLevel":20,
     "diameter":2,"returnDiameter":1.6,"cutoff":5,"crest":31,"width":12,"breakLevel":29,"uDiameter":2.5,"boxArea":120,"mouth":3,"retention":9,"primed":true},
   "controls":[{"id":"flow","label":"回水流量","unit":"L/h","min":0,"max":6000,"targets":[{"id":"in","field":"flow"},{"id":"out","field":"flow"}]}],
-  "ui":{"hint":"点「水位」，把 U 管口高从 3 调至 9.5 cm 再试一次。内外盒与底滤均为等效水仓，三维只显示主缸。"}
+  "ui":{"hint":"点「测试」，把 U 管口高从 3 调至 9.5 cm 再试一次。主缸溢流进入内盒，经 U 管和外盒流至底滤，泵回主缸。"}
 }

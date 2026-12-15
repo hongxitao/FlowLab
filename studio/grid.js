@@ -41,8 +41,8 @@ function gridError(message,port){
  throw error
 }
 export const sprayWarning='喷孔小于两格，近场流速仅供参考'
-export function grid(s){
- const {shape,size:[l,h,w],level}=s.domain
+export function grid(s,dynamic=false){
+ const {shape,size:[l,h,w]}=s.domain,level=dynamic?h:s.domain.level
  const pitch=Math.max(l,level,w)/s.settings.resolution
  const [nx,ny,nz]=[l,level,w].map(x=>Math.max(4,Math.round(x/pitch)))
  const sx=nx+2,sy=sx*(nz+2),M=sy*(ny+2),step=[l/nx,level/ny,w/nz]
@@ -91,11 +91,11 @@ export function grid(s){
  if(s.tracking?.returnId&&!s.objects.some(o=>o.type==='inlet'&&!o.disabled&&o.id===s.tracking.returnId))throw Error('tracking.returnId 应引用启用的回水口')
  if(s.tracking?.release==='point'&&!wet[cellAt(g,s.tracking.center)])throw Error('tracking.center 投放点不在水域内')
  const ref=reference(s)
- const objects=ref?s.objects.map(o=>ref.rates.has(o.id)?{...o,flow:ref.rates.get(o.id)}:o):s.objects
- const hydraulic=operatingPoint(ref?{objects}:s,filters)
+ const objects=ref?s.objects.map(o=>ref.rates.has(o.id)?{...o,flow:dynamic?1:ref.rates.get(o.id)}:o):s.objects
+ const hydraulic=operatingPoint(dynamic?{objects:s.objects}:ref?{objects}:s,filters)
  if(ref){
    hydraulic.mode='reference'
-   warnings.push('三维流场取初始水位和流量。分仓变化与断电请看「水位」。')
+   if(!dynamic)warnings.push('三维流场取初始水位和流量。分仓变化与断电请看「测试」。')
  }
  if(!ref&&s.hydraulics&&regions.filter(r=>r.count>1).length>1)throw Error('泵曲线只支持单一连通循环水域')
  if(!ref&&s.hydraulics&&!hydraulic.flowLh)warnings.push('泵扬程不足，循环停止')
@@ -134,7 +134,8 @@ export function grid(s){
    if(o.type==='outlet')reg.out+=o.flow
    ports.push({o,active,dir,r,wid,depth,reg})
  }
- const separate=s.water?.preset==='ports'||s.water?.preset==='custom'
+ if(dynamic)return {g,wet,cells,src,jets,filters,layer,hydraulic,loops:ref.loops,ports,actual:[],warnings,volume:0,maxSpeed:0}
+ const separate=!!ref
  for(const [idx,reg] of regions.entries()){
    if(separate){
      // Linearized storage flux on the initial surface keeps the reference
@@ -155,13 +156,13 @@ export function grid(s){
  for(const {o,active,dir,r,wid,depth,reg} of ports){
    const out=o.type==='outlet',Q=o.flow*(out&&!separate?reg.in/reg.out:1)*(ref||o.type==='pump'||!s.hydraulics?1:hydraulic.flowLh/hydraulic.ratedLh)
    const sum=active.reduce((a,b)=>a+b[1],0),speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(r,wid)):wid))
-   maxSpeed=Math.max(maxSpeed,speed)
+   maxSpeed=Math.max(maxSpeed,Math.abs(speed))
    const prior=actual.find(a=>a.id===o.id)
    if(prior)prior.flow+=Q
    else actual.push({id:o.id,type:o.type,flow:Q,direction:dir,...(o.spray?{holes:o.spray.holes,subgrid:r<wid}:{}),...(o.skimmer!=null?{surfacePct:o.skimmer}:{})})
    for(const [i,wt] of active){
      if(o.type!=='pump')src[i]+=(out?-1:1)*Q/3.6/vol*wt/sum
-     const rate=wt*speed/depth*(o.skimmer!=null?0:out?1.2:3)
+     const rate=wt*Math.abs(speed)/depth*(o.skimmer!=null?0:out?1.2:3)
      jets[4*i]+=rate
      for(let j=0;j<3;j++)jets[4*i+1+j]+=rate*dir[j]*speed
    }

@@ -13,7 +13,7 @@ description: 在 FlowLab 中替用户搭建可编辑三维水域、进排水和�
 
 ## 水位与管路
 
-草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。给每个自定义水仓提供 rect [左后角 X, 左后角 Z, 长, 宽] 和底标高 base，让回放水面与隔板对齐。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。water.warnCm 默认 1 cm，填 0 时关闭提前预警。一起检查报告 alerts 的高低水位预警及 events 的停电、复电和故障。用户可在主工作台点「测试」，点右侧事件同步查看模型和曲线。明确告知用户水量试验和三维初始流场各自的假设。
+草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。给每个自定义水仓提供 rect [左后角 X, 左后角 Z, 长, 宽] 和底标高 base，让回放水面与隔板对齐。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。water.warnCm 默认 1 cm，填 0 时关闭提前预警。一起检查报告 alerts 的高低水位预警及 events 的停电、复电和故障。用户可在主工作台点「测试」，点右侧事件同步查看模型和曲线。联算设 water.coupled 为 true，流场用 fixed 或静置 auto。简易模块有 loop、hob、tray、sidebox、rearbox、sump、siphon、backpack。自定义水路按实际支路绑定 intake、returnId、reverseId。用 node dist/agent.mjs run 项目文件.json - 目标秒数 核对 report.coupling 和各口有符号流量。动态鱼便另设 water.particles 为 true。向用户说明水量驱动三维边界，局部压力不回传，等效外仓不解三维速度。
 
 ## 无需安装依赖的命令行
 
@@ -76,7 +76,9 @@ node dist/agent.mjs get
 
 标准输入输出 MCP 工具为 flow_schema、flow_diagnose、flow_get、flow_simulate、flow_publish。参数是上面的构建指令对象。flow_diagnose 可用 scene 传入完整项目并获取结构化报告。flow_get 可以生成并返回场景，flow_simulate 可加 seconds，默认 3 秒，返回计算指标，flow_publish 验证并发布项目。MCP 不直接接收任意主机文件路径。大网格先用 CLI 转换。网页手动编辑只保存在浏览器中，若需当前手动改动请用导出的项目 JSON 或浏览器 API。
 
-网页加载后可调用 `window.FlowLab.schema()`、`getScene()`、`diagnose(request)`、`apply(request)`、`await run(5)`、`report()`、`field()`、`pause()` 和 `setDisplay('lines'|'particles'|'slice'|'off')`。这些方法均属于 window.FlowLab。field() 返回 CSV 字符串。可用 `window.FlowLab.apply({ops:[{op:'set',id:'in',patch:{flow:1600}}]})` 做局部修改。
+网页加载后可调用 `window.FlowLab.schema()`、`getScene()`、`diagnose(request)`、`apply(request)`、`await run(5)`、`report()`、`field()`、`pause()` 和 `setDisplay('lines'|'particles'|'slice'|'vectors'|'off')`。这些方法均属于 window.FlowLab。field() 返回 CSV 字符串。可用 `window.FlowLab.apply({ops:[{op:'set',id:'in',patch:{flow:1600}}]})` 做局部修改。
+
+要展示方向时可调用 `FlowLab.setDisplay('vectors',{axis:'average',heat:'slow',density:18})`。要保存斜切面到项目，可用 `ui.display` 为 `vectors` 或 `slice` 并设置 `ui.plane`。参数见 PROJECTS.md。注意区分全水深平均和时间平均，区分可视化切片和测流断面。
 
 ## 验证与交付
 

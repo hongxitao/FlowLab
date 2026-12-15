@@ -8,7 +8,7 @@ export const planeAxes=[[2,1],[0,2],[0,1]]
 export function leaf(s,t){
  const parts=String(t.field).split('.')
  let o=t.scope==='link'?s.water?.links?.find(l=>l.id===t.id):t.scope==='settings'?s.settings:t.scope==='domain'?s.domain:t.scope==='measurement'?s.measurements.find(m=>m.id===t.id):s.objects.find(p=>p.id===t.id)
- check(o&&/^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\.(holes|length|bodyRadius)|(center|position|rotation|size)\.[012]|keyframes\.\d+\.(time|ax|az|omega|alpha))$/.test(t.field),'无效绑定 '+t.id+' / '+t.field)
+ check(o&&/^(area|length|friction|lossK|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\.(holes|length|bodyRadius)|(center|position|rotation|size)\.[012]|keyframes\.\d+\.(time|ax|az|omega|alpha))$/.test(t.field),'无效绑定 '+t.id+' / '+t.field)
  for(const part of parts.slice(0,-1)){check(o&&Object.hasOwn(o,part),'绑定路径不存在');o=o[part]}
  const key=parts.at(-1)
  check(o&&Object.hasOwn(o,key)&&num(o[key]),'字段须为已有数字 '+t.field)
@@ -26,6 +26,15 @@ export function applyValues(s,values){
      const {o,key}=leaf(s,t)
      o[key]=v*(t.scale??1)+(t.offset??0)
    }
+ }
+}
+export function checkPlane(p,display){
+ check(p&&typeof p==='object'&&!Array.isArray(p),'切面参数应为对象')
+ if(p.axis!==undefined)check(['z','x','y','average','free'].includes(p.axis)&&!(p.axis==='average'&&display==='slice'),'切面方向无效')
+ if(p.heat!==undefined)check(['speed','slow','none'].includes(p.heat),'矢量底色无效')
+ for(const [key,min,max] of [['at',0,100],['yaw',-180,180],['tilt',-90,90],['density',6,45],['length',.5,1.6]]){
+   const value=p[key]
+   if(value!==undefined)check(num(value)&&value>=min&&value<=max&&(key!=='density'||Number.isInteger(value)),'切面参数无效 '+key)
  }
 }
 export function validateProject(s){
@@ -58,7 +67,8 @@ export function validateProject(s){
    }
  }
  if(ui.locate!=null)check(['min','max'].includes(ui.locate),'ui.locate 应取 min 或 max')
- if(ui.display!=null)check(['lines','slice','particles','off'].includes(ui.display),'显示模式无效')
+ if(ui.display!=null)check(['lines','slice','vectors','particles','off'].includes(ui.display),'显示模式无效')
+ if(ui.plane!=null)checkPlane(ui.plane,ui.display)
  if(ui.seconds!=null)check(num(ui.seconds)&&ui.seconds>0&&ui.seconds<=180,'定时时间超出范围')
  if(ui.camera)check(vec3(ui.camera)&&Math.hypot(...ui.camera)>0,'相机方向无效')
  if(ui.profile){
@@ -112,7 +122,7 @@ export const definitions={
  controls:[{id:'flow',label:'流量',unit:'L/h',min:0,max:3000,targets:[{id:'in',field:'flow'},{id:'out',field:'flow'}]}],
  values:{flow:600},measurements:[{type:'flowSection',id:'gate',center:[10,5,5],normal:[1,0,0],width:10,height:10},{type:'speedRegion',id:'zone',center:[5,5,5],size:[5,5,5]}],
  axes:'Section width/height axes for normals X,Y,Z are Z/Y, X/Z, X/Y. Optional track object id follows normal coordinate. Point probe is an object.',
- ui:{display:'lines',locate:'max',title:'参数',hint:'',seconds:8,profile:{name:'正剖面',z:[0,10]}},
- binding:'targets = {id,field,scale=1,offset=0,scope=object|domain|settings|measurement}. field = value * scale + offset',
+ ui:{display:'vectors',plane:{axis:'average',heat:'slow',density:18,length:1},locate:'max',title:'参数',hint:'',seconds:8,profile:{name:'正剖面',z:[0,10]}},
+ binding:'targets = {id,field,scale=1,offset=0,scope=object|domain|settings|measurement|link}. field = value * scale + offset',
  timeline:'settings.motion = timeline, keyframes [{time:0,ax:0,az:0,omega:0,alpha:0},...], time s, cm/s², rad/s, rad/s². loop optional.'
 }

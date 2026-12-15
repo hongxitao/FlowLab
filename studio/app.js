@@ -1,4 +1,5 @@
-import {waterPanel} from './waterPanel.js'
+import {levelView} from './levelView.js'
+import {waterPanel,liveWarnings} from './waterPanel.js'
 import {levels,waves,surfaces} from './water.js'
 import {traceExport} from './transport.js'
 import {filterPanel,heatmap} from './filterPanel.js'
@@ -16,7 +17,8 @@ import {csv} from './sim.js'
 import {layout} from './layout.js'
 import {triangles} from './importer.js'
 import {View} from './view.js'
-import {readControl,applyValues,planeAxes} from './project.js'
+import {sectionPlane} from './planes.js'
+import {checkPlane,readControl,applyValues,planeAxes} from './project.js'
 import {catalog} from './model.js'
 import {grid,cellAt,center} from './grid.js'
 const $=id=>document.getElementById(id)
@@ -27,7 +29,7 @@ function show(id,icon,label='',drop=false){
 function escapeHTML(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 const icons={media:Layers,inlet:ArrowDownToLine,outlet:ArrowUpFromLine,pump:Fan,box:Box,cylinder:Cylinder,cone:Cone,sphere:Circle,mesh:FileBox,polygon:Pentagon,rock:Mountain,plant:Sprout,pipe:Spline,probe:Focus}
 for(let a of [['undo',Undo2],['redo',Redo2],['agent',PanelsTopLeft,'模板与外部 Agent'],['import',Upload,'导入'],['export',Download,'导出'],['save',Save,'保存项目'],['help',CircleHelp],['add',Plus],['restart',RotateCcw],['close',X],['mobileLeft',Layers],['mobileRight',SlidersHorizontal]])show(...a)
-const displayModes={lines:[Wind,'流线'],particles:[ChartScatter,'示踪点'],slice:[Layers,'切片'],off:[EyeOff,'仅模型']}
+const displayModes={lines:[Wind,'流线'],particles:[ChartScatter,'示踪点'],vectors:[MoveUpRight,'矢量场'],slice:[Layers,'切片'],off:[EyeOff,'仅模型']}
 const motionLabels={timeline:'关键帧运动',none:'静置',rotary:'偏心往复',x:'左右晃动',z:'前后晃动',orbit:'水平圆周'}
 let waterTest=null,waterSummary=''
 let scene,selection='domain',run=true,rate=1,tab='props',display='lines',meta,report,data,worker,doneCb,errorMsg,toastId,saved=false,busy=false
@@ -74,6 +76,7 @@ function meterStats(){
 function leavePick(){
  view.pickSlice=null;view.pin=null;locate=null;manual=null
  $('speedPin').hidden=true;$('stage').classList.remove('picking')
+ $('axis').options[0].hidden=display!=='vectors'
 }
 function locateSpeed(k){
  if(view.whole)view.toggleMachine()
@@ -83,8 +86,8 @@ function locateSpeed(k){
  if(k==='manual'){
    if(!view.pickSlice)beforePick=display
    $('stage').classList.add('picking')
-   changeView(({z:'front',x:'side',y:'top'})[$('axis').value])
-   setDisplay('slice')
+   setDisplay(display==='vectors'?'vectors':'slice')
+   alignPlane()
    view.pickSlice=p=>{
      const v=atPoint(p)
      if(!v)return toast('请点击切片中的水域，避开固体和空气')
@@ -246,6 +249,25 @@ function controls(){
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  $('state').innerHTML=svg(saved?CloudCheck:Check)+(saved?'已保存':'本地项目')
 }
+let mainLayer,hydro,autoFit=false
+function detachLayer(){
+ mainLayer?.dispose();mainLayer=hydro=null
+ if(view.staticWater)view.staticWater.visible=true
+}
+function updateLayer(r){
+ if(!r.coupling)return []
+ if(!mainLayer){
+   hydro=levels(scene)
+   mainLayer=levelView(view,scene,hydro,()=>openWater())
+   view.staticWater.visible=false
+   if(autoFit&&mainLayer.schematic&&!scene.ui.camera&&!isPlane(display))mainLayer.angle('iso')
+   autoFit=false
+ }
+ const f=r.coupling,status=liveWarnings(hydro,f,f.flow)
+ if(r.liveWaste&&!replay){view.waste(r.liveWaste);view.debris.visible=true}
+ mainLayer.update(f,-1,status.warned)
+ return [...(status.off?['已停电']:[]),...status.messages]
+}
 function start(warm=false,until=0,blocked=''){
  if(waterTest)closeWater(false)
  clearTrial()
@@ -256,6 +278,7 @@ function start(warm=false,until=0,blocked=''){
  meta=null;report=null;data=null;errorMsg='';busy=!!until;controls();notice('')
  $('stats').textContent='正在生成计算网格…';$('timer').textContent='0.00 s';$('grid').textContent=''
  cleanFlow()
+ if(view.debris)view.waste(null)
  if(blocked){
    worker=null;errorMsg=blocked;run=false;controls();notice(blocked)
    $('stats').textContent='仅查看模型，求解已暂停'
@@ -266,7 +289,7 @@ function start(warm=false,until=0,blocked=''){
  const own=worker
  function fail(msg){clearTrial();errorMsg=msg;run=false;busy=false;controls();notice(msg);$('stats').textContent='仿真已停止';doneCb?.reject(Error(msg));doneCb=null}
  worker.onerror=e=>fail(e.message||'计算线程无法启动')
- let latest=null
+ let latest=null,received
  worker.onmessage=({data:m})=>{
    if(m.replay||m.trackError)return requestAnimationFrame(()=>{
      if(worker!==own||trackingJob?.seq!==m.seq)return
@@ -278,11 +301,13 @@ function start(warm=false,until=0,blocked=''){
      if(tab==='filter'){inspect();$('inspector').scrollTop=0;playTrace()}
    })
    if(m.error)return fail(m.error)
-   if(m.meta){meta=m.meta;return}
+   if(m.meta){received=m.meta;return}
+   m.frameMeta=received
    if(!latest)requestAnimationFrame(()=>{
      const m=latest;latest=null;if(worker!==own||errorMsg)return
      if(replay&&replay.results.fieldSeconds!==m.report.time)clearTrial()
-     report=m.report;if(replay)report.tracking=replay.results;data=m.data;refreshProbes();meterStats()
+     if(m.frame)own.postMessage({ack:m.frame})
+     meta=m.frameMeta;report=m.report;if(replay)report.tracking=replay.results;data=m.data;refreshProbes();meterStats()
      if(m.done){run=false;busy=false;controls();doneCb?.resolve(report);doneCb=null}
      if(!view.levelMode&&sceneView!=='profile')view.frame(meta,data,report,!run)
      updateStats()
@@ -294,11 +319,12 @@ function start(warm=false,until=0,blocked=''){
 function cleanFlow(){view.flow.visible=false;view.time=0;view.particles=[]}
 function updateStats(){
  if(view.levelMode)return
- const r=report
+ const r=report,signals=updateLayer(r)
+ if($('livePorts')&&r.coupling)$('livePorts').innerHTML='<p class="hint">实时流量 · 负值表示倒流</p>'+r.ports.map(p=>'<div class="line">'+escapeHTML(scene.objects.find(o=>o.id===p.id)?.name||p.id)+'<b>'+p.flow.toFixed(1)+' L/h</b></div>').join('')
  if($('headSummary')){
    const h=r.hydraulic
    if($('trialFlow'))$('trialFlow').textContent=(h.mode==='fixed'?'固定回水':'估算回水')+' '+h.flowLh.toFixed(1)+' L/h'
-   $('headSummary').innerHTML='<div class="line"><span>'+(h.mode==='fixed'?'固定':h.mode==='reference'?'初始参考':'泵曲线估算')+'流量</span><b>'+h.flowLh.toFixed(1)+' L/h</b></div><p class="hint">串联滤材水头损失 '+h.mediaHeadCm.toFixed(3)+' cm</p>'+r.media.map(m=>'<div class="subtle">'+escapeHTML(scene.objects.find(o=>o.id===m.id).name)+' · '+Math.abs(m.flowLh).toFixed(1)+' L/h · '+m.headCm.toFixed(3)+' cm</div>').join('')
+   $('headSummary').innerHTML='<div class="line"><span>'+(h.mode==='fixed'?'固定':h.mode==='coupled'?'实时':h.mode==='reference'?'初始参考':'泵曲线估算')+'流量</span><b>'+h.flowLh.toFixed(1)+' L/h</b></div><p class="hint">串联滤材水头损失 '+h.mediaHeadCm.toFixed(3)+' cm</p>'+r.media.map(m=>'<div class="subtle">'+escapeHTML(scene.objects.find(o=>o.id===m.id).name)+' · '+Math.abs(m.flowLh).toFixed(1)+' L/h · '+m.headCm.toFixed(3)+' cm</div>').join('')
  }
  meterStats()
  if(sceneView==='profile')elevation($('profile'),scene,meta,data,r)
@@ -309,19 +335,20 @@ function updateStats(){
  }
  view.flow.visible=!(tab==='filter'&&replay)
  $('timer').textContent=r.time.toFixed(2)+' s'
- const vals=[['水量',r.volumeL<1?(r.volumeL*1000).toFixed(2)+' mL':r.volumeL.toFixed(1)+' L'],['平均流速',r.meanCms.toFixed(2)+' cm/s'],['最大流速',r.maxCms.toFixed(2)+' cm/s'],['低速区',r.slowPct.toFixed(1)+'%']]
+ const vals=[[r.coupling?'湿网格体积':'水量',r.volumeL<1?(r.volumeL*1000).toFixed(2)+' mL':r.volumeL.toFixed(1)+' L'],['平均流速',r.meanCms.toFixed(2)+' cm/s'],['最大流速',r.maxCms.toFixed(2)+' cm/s'],['低速区',r.slowPct.toFixed(1)+'%']]
+ if(r.coupling)vals.push(['主缸水深',r.coupling.depth[Math.max(0,r.coupling.tanks.indexOf('main'))].toFixed(2)+' cm'])
  if(waves(scene))vals.push(['液面高差',r.levelSpanMm.toFixed(2)+' mm'])
  $('stats').innerHTML=vals.map(([n,v])=>'<span>'+n+'<b>'+v+'</b></span>').join('')
  $('grid').textContent='网格  '+r.grid.join(' × ')
- const cap=view.cap||0
- $('tick').innerHTML=[0,.25,1].map(x=>'<span>'+(x?(cap*x).toFixed(cap<1?2:1):'0')+'</span>').join('')
- notice(r.warnings)
+ scaleLegend()
+ notice([...signals,...r.warnings])
  if($('probeSpeeds'))$('probeSpeeds').innerHTML=r.probes.map(p=>'<div class="line">'+escapeHTML(scene.objects.find(o=>o.id===p.id)?.name||p.id)+'<span class="value">'+(p.velocity?Math.hypot(...p.velocity).toFixed(2):'—')+'</span></div>').join('')
  if($('probeValue'))$('probeValue').textContent=r.probes.find(p=>p.id===selection)?.velocity?.map(x=>x.toFixed(3)).join(' / ')||'测点在水域外'
 }
 function toggle(){
  if(waterTest)return waterTest.toggle()
  if(errorMsg)return toast(errorMsg)
+ if(!run&&report?.coupling&&report.time>=hydro?.seconds-1e-8){run=true;return start()}
  clearTrial();run=!run;busy=false
  if(doneCb){doneCb.reject(Error('计算已暂停'));doneCb=null}
  worker.postMessage({run,speed:rate});controls()
@@ -335,15 +362,18 @@ function setScene(s,{home=false,sel=selection,push=true,warm=false,blocked}={}){
  const initial=!scene
  s=normalize(s)
  if(waterTest)closeWater(false)
+ detachLayer();autoFit=home||!scene?.water||scene.water.preset!==s.water?.preset
  waterSummary=''
  clearTrial()
  if(home)sel='domain'
  if(push&&scene){history.push(scene);if(history.length>30)history.shift();future=[]}
  scene=s;selection=s.objects.some(o=>o.id===sel)?sel:'domain';saved=false;hasEdits=!initial
  meta=null;report=null;data=null
- if(home){leavePick();tab='props';view.mode='select';run=true;setDisplay(s.ui.display||'lines')}
+ if(home){leavePick();tab='props';view.mode='select';run=true;plane=null;setDisplay(s.ui.display||'lines',s.ui.plane)}
  view.rebuild(scene,home);view.select(selection)
  if(home||(!scene.ui.profile&&sceneView==='profile'))changeView('iso')
+ if(home&&isPlane(display)&&!s.ui.camera)alignPlane()
+ if(isPlane(display))refreshPlane()
  render();start(warm,0,blocked)
  if(home&&s.ui.locate)locateSpeed(s.ui.locate)
 }
@@ -452,7 +482,7 @@ function inspect(){
    str+=block('容器参数',Ruler,(confirmed?hint(originalSize?'缸体长、宽、高已确认。默认水位为估值。':'当前为修改后的尺寸。默认水位为估值。'):'')+option('容器形状','domain.shape',d.shape,{box:'长方体',cylinder:'圆柱体',custom:'自定义水域'})+triple('尺寸 / cm','domain.size',d.size,['长度 X','高度 Y','宽度 Z'])+number('水位高度','domain.level',d.level,'cm')+'<input type="range" aria-label="水位" min=".001" max="'+d.size[1]+'" step=".001" data-path="domain.level" value="'+d.level+'">'+(d.shape==='custom'?hint('添加一个或多个「流体区」模型来定义水域。'):''))
    let ports=scene.objects.filter(o=>isPort(o)&&!o.disabled)
    const total=k=>+ports.filter(p=>p.type===k).reduce((a,p)=>a+p.flow,0).toFixed(2)
-   str+=block('水流边界',Waves,metric(scene.hydraulics?'管损基准流量':'总进水量',total('inlet'),'L/h')+metric('设定出水量',total('outlet'),'L/h')+(total('pump')?metric('造流泵',total('pump'),'L/h'):'')+act('pair','＋ 添加进出水组合'))
+   str+=block('水流边界',Waves,metric(scene.hydraulics?'管损基准流量':'设定进水量',total('inlet'),'L/h')+metric('设定出水量',total('outlet'),'L/h')+(total('pump')?metric('造流泵',total('pump'),'L/h'):'')+'<div id="livePorts"></div>'+act('pair','＋ 添加进出水组合'))
    str+=block('仿真参数',Gauge,metric('流体','水','20 °C')+metric('容器运动',motionLabels[a.motion],'')+metric('网格精度',a.resolution,'格')+act('openSettings','修改仿真设置'))
    if(scene.machine)str+=block('检测机边界',TestTube,hint('整机来自 Blender，只作参照。当前求解单管水流，不含化学反应和球液耦合。')+act('openReplay','打开已计算的混合对照'))
  }else{
@@ -583,22 +613,112 @@ cards('quick',['box','cylinder','rock','inlet','outlet','pump'])
 $('add').onclick=$('all').onclick=addDialog
 function timer(){if(waterTest)return waterTest.reset();dialog('定时计算','从静止状态全速计算，到达目标时间自动暂停。<input type="number" step="any" id="until" min="0.01" max="180" value="5">模拟时间（秒）','开始',()=>{timed(+$('until').value).catch(()=>{})})}
 $('timer').onclick=timer;$('play').onclick=toggle;$('restart').onclick=()=>waterTest?waterTest.reset():start()
-$('speed').onchange=()=>{if(waterTest)return;rate=parseFloat($('speed').value);if(!busy)worker?.postMessage({run,speed:rate})}
+$('speed').onchange=()=>{if(waterTest)return waterTest.speed();rate=parseFloat($('speed').value);if(!busy)worker?.postMessage({run,speed:rate})}
 $('undo').onclick=()=>undo();$('redo').onclick=()=>undo(true)
 $('switchMachine').onclick=()=>{view.toggleMachine();$('switchMachine').textContent=view.whole?'聚焦反应管':'查看整机'}
 $('mobileLeft').onclick=()=>$('left').classList.toggle('open')
 $('mobileRight').onclick=()=>$('right').classList.toggle('open')
-function setDisplay(k){
- if(k!=='slice'&&locate==='manual'){leavePick();if(tab==='measure')inspect()}
- display=k;show('display',...displayModes[k],true);$('cut').hidden=k!=='slice';$('legend').hidden=k==='off'
- view.display=k==='slice'?$('axis').value+$('slice').value:k
- $('percent').textContent=$('slice').value+'%'
- if(meta&&data)view.frame(meta,data,report,true)
+let plane
+const isPlane=k=>k==='slice'||k==='vectors'
+function planeFrame(){
+ const [l,,w]=scene.domain.size,level=scene.domain.level
+ return sectionPlane({l,w,level,step:meta?.g.step||[1,1,1]},plane)
+}
+function alignPlane(){
+ if(!scene||!isPlane(display))return
+ view.facePlane(planeFrame())
+}
+function scaleLegend(){
+ const cap=view.cap||0
+ const slow=display==='vectors'&&plane.axis==='average'&&plane.heat==='slow'
+ $('legend').hidden=display==='off'||display==='vectors'&&plane.heat==='none'
+ $('legend').classList.toggle('slowScale',slow)
+ const title=slow?'低速占比 < 1 cm/s':display==='vectors'&&plane.axis==='average'?'平均流速 cm/s':'流速 cm/s'
+ if($('scaleTitle').textContent!==title)$('scaleTitle').textContent=title
+ $('tick').innerHTML=(slow?['0%','50%','100%']:[0,.25,1].map(x=>x?(cap*x).toFixed(cap<1?2:1):'0')).map(v=>'<span>'+v+'</span>').join('')
+}
+function refreshPlane(){
+ const {axis,at,yaw,tilt,density,length,heat}=plane
+ const vectors=display==='vectors',avg=axis==='average',free=axis==='free'
+ const frame=planeFrame()
+ $('axis').value=axis;$('axis').options[0].hidden=!vectors||locate==='manual'
+ $('slice').value=at
+ $('planeDepth').hidden=avg;$('planeFree').hidden=!free
+ $('planeCm').min=free?-frame.half:0;$('planeCm').max=free?frame.half:2*frame.half
+ $('planeCm').value=+(2*frame.half*at/100-(free?frame.half:0)).toFixed(3)
+ $('planeDepth').querySelector('label').textContent=free?'偏移':axis==='y'?'离底':'位置'
+ $('azimuth').value=yaw;$('elevation').value=tilt
+ $('yawText').textContent=+yaw.toFixed(1)+'°';$('tiltText').textContent=+tilt.toFixed(1)+'°'
+ $('vectorOpts').hidden=!vectors
+ $('vectorHeat').options[0].hidden=!avg
+ $('vectorHeat').value=heat==='slow'&&!avg?'speed':heat
+ $('vectorDensity').value=density;$('densityText').textContent=density+' 列'
+ $('vectorSize').value=length
+ $('planeHint').textContent=avg?'全水深平均 · 水平箭头':free?'偏移从水域中心算起':vectors?'箭头只显示面内分量':'底色为三维流速'
+ view.plane=plane
+ if(meta&&data&&report&&!view.levelMode)view.frame(meta,data,report,true)
+ scaleLegend()
+}
+function setDisplay(k,config){
+ if(!Object.hasOwn(displayModes,k))throw Error('显示模式无效')
+ if(config!==undefined&&isPlane(k))checkPlane(config,k)
+ const was=display
+ if(isPlane(k)&&view.whole)view.toggleMachine()
+ if(!isPlane(k)&&locate==='manual'){leavePick();if(tab==='measure')inspect()}
+ display=k;show('display',...displayModes[k],true);$('cut').hidden=!isPlane(k)
+ $('stage').classList.toggle('cutting',isPlane(k))
+ view.display=k
+ if(isPlane(k)){
+   const avg=k==='vectors'
+   if(!plane||config!==undefined){
+     plane={axis:avg?'average':'z',at:50,yaw:35,tilt:20,density:18,length:1,heat:'slow',...config}
+   }
+   if((!avg||locate==='manual')&&plane.axis==='average')plane.axis='y'
+   refreshPlane()
+   if(scene&&view.s===scene&&was!==k&&plane.axis==='average')alignPlane()
+ }else{
+   scaleLegend()
+   if(meta&&data&&report&&!view.levelMode)view.frame(meta,data,report,true)
+ }
+}
+function editPlane(patch){
+ if(locate==='manual'){manual=null;meterStats()}
+ Object.assign(plane,patch)
+ refreshPlane()
 }
 $('display').onclick=()=>menu('display',Object.entries(displayModes).map(([k,[i,label]])=>[i,label,()=>setDisplay(k)]))
-
-$('axis').onchange=()=>{if(locate==='manual'){manual=null;locateSpeed('manual')}else setDisplay('slice')}
-$('slice').oninput=()=>{if(locate==='manual'){manual=null;meterStats()}setDisplay('slice')}
+$('axis').onchange=()=>{
+ const axis=$('axis').value
+ editPlane({axis,at:50})
+ if(axis!=='free'||locate==='manual')alignPlane()
+}
+$('slice').oninput=()=>editPlane({at:+$('slice').value})
+$('planeCm').onchange=e=>{
+ const el=e.target,value=el.valueAsNumber
+ if(!Number.isFinite(value))return refreshPlane()
+ editPlane({at:100*Math.max(0,Math.min(1,(value-el.min)/(el.max-el.min)))})
+}
+$('azimuth').oninput=e=>editPlane({yaw:+e.target.value})
+$('elevation').oninput=e=>editPlane({tilt:+e.target.value})
+$('vectorSize').oninput=e=>editPlane({length:+e.target.value})
+$('vectorDensity').oninput=e=>editPlane({density:+e.target.value})
+$('vectorHeat').onchange=e=>editPlane({heat:e.target.value})
+$('facePlane').onclick=alignPlane
+$('fromCamera').onclick=()=>{
+ const d=view.cam.position.clone().sub(view.orbit.target).normalize()
+ editPlane({axis:'free',yaw:Math.atan2(d.x,d.z)*180/Math.PI,tilt:Math.atan2(d.y,Math.hypot(d.x,d.z))*180/Math.PI,at:50})
+}
+$('planeFold').onclick=()=>{
+ const hide=$('planeOptions').hidden=!$('planeOptions').hidden
+ $('planeFold').textContent=hide?'展开':'收起';$('planeFold').setAttribute('aria-expanded',String(!hide))
+}
+$('pinPlane').onclick=()=>{
+ history.push(scene);future=[]
+ const camera=view.cam.position.clone().sub(view.orbit.target).normalize().toArray()
+ scene={...scene,ui:{...scene.ui,display,plane:{...plane},camera}}
+ view.s=scene;saved=false;hasEdits=true;controls()
+ toast('默认视图已更新，保存或导出项目即可保留')
+}
 function download(name,content,type='application/json'){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
@@ -719,7 +839,7 @@ async function sync(force=false){
    importProject(m.scene,true)
  }catch(e){if(force)$('err').textContent=e.message}
 }
-$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。使用底部时间轴查看主模型水深，点右侧事件定位报警。退出测试恢复流场。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。「水位」独立计算各仓水量、泵曲线、管损、断虹吸与溢水。三维流场采用初始工况，可选小幅自由面，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
+$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>矢量场和切片</h4><p>底部显示菜单中选择「矢量场」。全水深平均显示每个水柱的水平平均方向，橙色表示慢水占比高。切到 XZ 可按离底高度看单层。转动模型后点「按视角切」可建立自由切面，点「正对」沿法线观察。箭头表示面内方向，极弱流缩短。流速底色包括垂直于切面的分量。设为默认后，可随项目保存。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。勾选「同步求解三维流场」可同时看流向和水位，勾选「随流场追踪鱼便」会按每一步的流速移动颗粒。跳转先看水位，播放时从头补算。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。联算时以分仓水量、泵曲线和管损更新水位及水口流量，三维局部压力不反推水路。小幅自由面单独使用，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&waterTest&&!document.querySelector('dialog[open]')){closeWater();return}
  if(e.key==='Escape'){if(locate)locateSpeed(null);$('menu').hidden=true;$('stage').classList.remove('expanded')}
@@ -753,7 +873,8 @@ function closeWater(resume=true){
  $('timer').textContent=(report?.time||0).toFixed(2)+' s'
  view.levelMode=false;view.gizmo.enabled=prior.enabled;view.gizmo.getHelper().visible=prior.helper
  view.guides.visible=prior.guides;view.flow.visible=prior.flow
- if(view.debris)view.debris.visible=prior.debris
+ if(view.debris){view.waste(null);view.debris.visible=prior.debris??true}
+ if(replay&&tab==='filter')view.waste(replay,+($('scrub')?.value||0))
  view.machine.visible=prior.machine
  view.cam.position.copy(prior.position);view.orbit.target.copy(prior.target);view.cam.zoom=prior.zoom
  view.fit();view.orbit.update();view.draw()
@@ -778,6 +899,7 @@ function openWater(initial){
    guides:view.guides.visible,flow:view.flow.visible,debris:view.debris?.visible,machine:view.machine.visible,
    position:view.cam.position.clone(),target:view.orbit.target.clone(),zoom:view.cam.zoom}
  if(run)worker?.postMessage({run:false})
+ detachLayer()
  view.levelMode=true;view.gizmo.enabled=false;view.gizmo.getHelper().visible=false
  view.guides.visible=view.flow.visible=view.machine.visible=false
  if(view.debris)view.debris.visible=false
@@ -797,10 +919,10 @@ function openWater(initial){
    $('status').lastChild.textContent=playing?'测试中':'测试暂停'
    $('status').classList.toggle('paused',!playing)
  }
- const panel=waterPanel(scene,{view,initial,download,esc:escapeHTML,playState,exit:()=>closeWater(),apply:(water,surface,warnings)=>{
-   const next=edit(scene,{water,settings:{surface}})
+ const panel=waterPanel(scene,{view,workerURL,initial,download,esc:escapeHTML,playState,exit:()=>closeWater(),apply:(water,surface,warnings,ops)=>{
+   const next=edit(scene,{water,ops,settings:{surface}})
    setScene(next)
-   if(warnings){waterSummary='项目水位测试 · '+warnings;notice(errorMsg||report?.warnings)}
+   if(warnings&&!water?.coupled){waterSummary='项目水位测试 · '+warnings;notice(errorMsg||report?.warnings)}
    toast('测试参数已应用到项目')
  }})
  waterTest={...panel,prior}
@@ -816,5 +938,7 @@ else{
  if(location.protocol!=='file:')setInterval(()=>{if(!document.hidden)sync()},4500)
 }
 
+const initialMode=new URLSearchParams(location.search).get('display')
+if(initialMode==='vectors'||initialMode==='slice')setDisplay(initialMode)
 const waterDemo=new URLSearchParams(location.search).get('water')
 if(waterDemo)openWater(waterDemo)

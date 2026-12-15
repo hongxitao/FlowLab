@@ -1,4 +1,4 @@
-import {network,surfaces} from './water.js'
+import {network,surfaces,modules,remote,coupled} from './water.js'
 import {medium,validateFilter} from './filtration.js'
 import {migrate} from './migrate.js'
 import {validateProject,applyValues,definitions} from './project.js'
@@ -13,7 +13,11 @@ import waves from './projects/waves.json' with {type:'json'}
 import side from './projects/side.json' with {type:'json'}
 import tote from './projects/tote.json' with {type:'json'}
 import backpack from './projects/backpack.json' with {type:'json'}
-export const catalog={rear,mytank,filtered,side,tote,backpack,split,waves,tank,no3,channel}
+import pond1 from './projects/pond1.json' with {type:'json'}
+import pond2 from './projects/pond2.json' with {type:'json'}
+import pond3 from './projects/pond3.json' with {type:'json'}
+import pond4 from './projects/pond4.json' with {type:'json'}
+export const catalog={rear,pond1,pond2,pond3,pond4,mytank,filtered,side,tote,backpack,split,waves,tank,no3,channel}
 import * as T from 'three'
 export const types={media:'滤材',inlet:'进水口',outlet:'出水口',pump:'造流泵',rock:'造景石',plant:'水草',box:'长方体',cylinder:'圆柱',sphere:'球体',cone:'圆锥',polygon:'拉伸多边形',pipe:'管道',mesh:'导入网格',probe:'测点'}
 export const modes={solid:'实体障碍',void:'切除实体',water:'流体区',reference:'参考模型'}
@@ -63,6 +67,17 @@ export function normalize(src){
  check(Array.isArray(s.objects)&&s.objects.length<=350,'单项目最多 350 个对象')
  const extra=s.objects.filter(o=>o.type==='flowSection'||o.type==='speedRegion')
  if(extra.length){s.objects=s.objects.filter(o=>!extra.includes(o));s.measurements=[...(s.measurements||[]),...extra]}
+ if((modules.includes(s.water?.preset)||coupled(s)&&[...remote,'loop'].includes(s.water.preset))&&d.shape==='box'){
+   for(const type of ['inlet','outlet'])if(!s.objects.some(o=>o.type===type&&!o.disabled)){
+     const o=defaults(type,s),suction=type==='outlet',id='filter-'+type
+     let key=id,i=1
+     while(s.objects.some(o=>o.id===key))key=id+'-'+i++
+     o.position[2]=d.size[2]*.16
+     if(suction&&!['loop','hob','tray'].includes(s.water.preset))o.position[1]=Math.min(d.level,s.water.crest??d.level*.95)
+     o.flow=s.water.flow??s.objects.find(p=>p.type===(suction?'inlet':'outlet')&&!p.disabled)?.flow??o.flow
+     s.objects.push({...o,id:key,name:suction?'过滤吸口':'过滤回水'})
+   }
+ }
  const ids=new Set();let verts=0
  s.objects=s.objects.map((input,i)=>{
    check(Object.hasOwn(types,input.type),'未知类型 '+input.type)
@@ -187,7 +202,7 @@ export function fitDomain(s,newD){
  }
  s.domain=newD
 }
-export const apiDoc={version:1,...definitions,water:'Optional {preset:loop|ports|rear|sump|siphon|backpack|custom,seconds,stopAt,restartAt}. Run levels for storage, use settings.surface auto|fixed|wave for independent 3D reference.',units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
+export const apiDoc={version:1,...definitions,water:'Optional {preset:loop|hob|tray|rearbox|sidebox|ports|rear|sump|siphon|backpack|custom,seconds,stopAt,restartAt,coupled:true,particles:false}. Run levels for storage or simulate for dynamic 3D boundaries. For custom links bind intake, returnId and reverseId. Use fixed surface with coupled, wave separately.',units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
 
 // Split one filter head into flow-conserving subgrid ports. Keep these positions
 // identical in the renderer, the streamline seeds and the projection solver.

@@ -47,11 +47,11 @@ export const projectSchema={
  ...obj({version:{const:1},name:text,
    domain:obj({shape:{enum:['box','cylinder','custom']},size:list(range(.01,1e5),3),level:range(.001,1e5)},['shape','size','level']),
    water:obj({
-     preset:{enum:['loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),warnCm:range(0,1000),stopAt:range(0,3600),restartAt:range(0,3600),
+     coupled:bool,particles:bool,preset:{enum:['hob','tray','sidebox','rearbox','loop','ports','rear','sump','siphon','backpack','custom']},seconds:range(.1,3600),warnCm:range(0,1000),stopAt:range(0,3600),restartAt:range(0,3600),
      area:positive,flow:range(0,1e7),capturePct:range(0,100),cutoff:number,base:number,sumpArea:positive,sumpHeight:positive,sumpLevel:number,
      uDiameter:positive,boxArea:positive,retention:number,mouth:number,diameter:positive,width:positive,crest:number,primed:bool,breakLevel:number,returnDiameter:range(0,500),
      tanks:list(obj({id,name:text,rect:list(number,4),round:bool,schematic:bool,area:positive,height:positive,base:number,level:number},['id','area','height','level']),1,32),
-     links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,
+     links:list(obj({id,type:{enum:['fill','drain','loop','pump','opening','weir','siphon','backflow']},from:id,to:id,intake:id,returnId:id,reverseId:id,diameter:positive,length:number,lossK:number,friction:number,
        flow:number,cutoff:number,cd:number,area:positive,sill:number,height:positive,width:positive,crest:number,limitArea:positive,wetBoth:bool,
        capturePct:number,primed:bool,media:list(id,0,32)},['id','type']),0,80)
    },['preset']),
@@ -59,7 +59,8 @@ export const projectSchema={
    tracking:obj({count:range(1,3000,'integer'),seconds:range(.1,300),seed:range(0,2147483647,'integer'),release:{enum:['volume','point','bottom']},center:vec,size,settling:range(0,50),lift:range(0,100),entry:text,returnId:text}),
    objects:list(ref('geometry'),0,350),settings:ref('settings'),measurements:list(ref('measure'),0,100),
    controls:list(ref('control'),0,80),values:{type:'object',additionalProperties:number},
-   ui:obj({title:text,hint:text,display:{enum:['lines','particles','slice','off']},locate:{enum:['min','max']},
+   ui:obj({title:text,hint:text,display:{enum:['lines','particles','slice','vectors','off']},
+     plane:obj({axis:{enum:['x','y','z','free','average']},at:range(0,100),yaw:range(-180,180),tilt:range(-90,90),heat:{enum:['speed','slow','none']},density:range(6,45,'integer'),length:range(.5,1.6)}),locate:{enum:['min','max']},
      seconds:{...positive,maximum:180},camera:vec,profile:ref('profile'),storage:text,referenceFlow:id})
  },['domain','objects']),
  $defs:{geometry,settings,measure,profile,

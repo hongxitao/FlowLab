@@ -19,6 +19,20 @@ export function init(nx:i32,ny:i32,nz:i32,hx:f64,hy:f64,hz:f64,waves:bool):usize
 export function sourcePtr():usize{return changetype<usize>(src)}
 export function jetPtr():usize{return changetype<usize>(jets)}
 @inline function sq(x:f64):f64{return x*x}
+// Preserve momentum on faces that remain wet; reset dry faces, pressure,
+// and the porous stencil before rebuilding a moving wet-cell list.
+export function remask():void{
+ layers=0
+ for(let i=0;i<M;i++){
+   p[i]=0.
+   for(let a=0;a<3;a++){
+     const j=i+a*M,s=a==0?1:a==1?sy:sx
+     if(!wet[i]||!wet[i-s]){u[j]=0.;q[j]=0.;out[3*i+a]=0.}
+     if(porous)mob[j]=0.
+   }
+ }
+ setup()
+}
 export function setup():usize{
  n=0
  for(let i=0;i<M;i++)if(wet[i]){
@@ -142,7 +156,7 @@ export function read():f64{
    error+=sq((u[i+1]-u[i])/dx+(u[i+M+sy]-u[i+M])/dy+(u[i+2*M+sx]-u[i+2*M])/dz-src[i])
  }
  for(let l=0;l<sy;l++)out[3*M+l]=f32(eta[l])
- return Math.sqrt(error/n)
+ return n?Math.sqrt(error/n):0.
 }
 export function facePtr():usize{return changetype<usize>(u)}
 // Aggregate pressure by shortest wet-path distance to a drain. Adjacent cells

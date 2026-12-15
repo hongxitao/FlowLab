@@ -1,0 +1,30 @@
+{
+ "version":1,
+ "name":"② 中线对置 · 裸缸",
+ "domain":{"shape":"box","size":[60,25,22],"level":20},
+ "settings":{"resolution":60,"motion":"none","surface":"fixed","coarse":true},
+ "objects":[
+  {"id":"jet","name":"回水喷口 · 进缸","type":"inlet","position":[56,10,11],"rotation":[0,180,0],"flow":600,"diameter":3.2},
+  {"id":"suction","name":"水泵吸口 · 出缸","type":"outlet","position":[4,10,11],"rotation":[0,180,0],"flow":600,"diameter":3.2}
+ ],
+ "controls":[
+  {"id":"flow","label":"循环流量","unit":"L/h","min":0,"max":2500,"targets":[{"id":"jet","field":"flow"},{"id":"suction","field":"flow"}]},
+  {"id":"angle","label":"喷口水平角","unit":"°","min":-360,"max":360,"targets":[{"id":"jet","field":"rotation.1"}]},
+  {"id":"pitch","label":"喷口仰角","unit":"°","min":-90,"max":90,"targets":[{"id":"jet","field":"rotation.2"}]},
+  {"id":"jetX","label":"喷口 X","unit":"cm","min":0,"max":60,"targets":[{"id":"jet","field":"position.0"}]},
+  {"id":"jetZ","label":"喷口 Z","unit":"cm","min":0,"max":22,"targets":[{"id":"jet","field":"position.2"}]},
+  {"id":"jetY","label":"喷口 Y","unit":"cm","min":0,"max":20,"targets":[{"id":"jet","field":"position.1"}]},
+  {"id":"suctionX","label":"吸口 X","unit":"cm","min":0,"max":60,"targets":[{"id":"suction","field":"position.0"}]},
+  {"id":"suctionZ","label":"吸口 Z","unit":"cm","min":0,"max":22,"targets":[{"id":"suction","field":"position.2"}]},
+  {"id":"suctionY","label":"吸口 Y","unit":"cm","min":0,"max":20,"targets":[{"id":"suction","field":"position.1"}]},
+  {"id":"suctionAngle","label":"吸入水平角","unit":"°","min":-360,"max":360,"targets":[{"id":"suction","field":"rotation.1"}]},
+  {"id":"diam","label":"喷口直径","unit":"cm","min":0.5,"max":8,"targets":[{"id":"jet","field":"diameter"}]}
+ ],
+ "measurements":[
+  {"id":"mid0","name":"后半幅 · 向右为正","type":"flowSection","center":[30,10,5.5],"normal":[1,0,0],"width":11,"height":20},
+  {"id":"mid1","name":"前半幅 · 向右为正","type":"flowSection","center":[30,10,16.5],"normal":[1,0,0],"width":11,"height":20},
+  {"id":"left","name":"左端 10 cm","type":"speedRegion","center":[5,10,11],"size":[10,20,22]},
+  {"id":"floor","name":"距底 3 cm 内","type":"speedRegion","center":[30,1.5,11],"size":[60,3,22]}
+ ],
+ "ui":{"title":"裸缸流路 · 布局 2","seconds":60,"camera":[0,1,0.008],"display":"lines","hint":"俯视。X 向右，Z 向前，Y 离底。喷口 180° 向左，90° 向后。改位置后可拖动视角，点水口也能直接移动。"}
+}

@@ -5,7 +5,7 @@
 ## 快速验收
 
 1. 打开「测量」，选择「最高速」或「最低速」。彩色标记随当前时间步移动。相同速度有多个网格时取第一个。统计覆盖全部水格，包括近壁水格、泵口附近，排除实体和空气。最低值是一个单元的瞬时速率，不能单独判定长期死水区。
-2. 点击「手动选点」，切换 XY、XZ 或 ZY 切片，拖动滑块，再点击水域。坐标取采样网格的中心。可暂停后连续比较。「保存为固定测点」把当前坐标写入对象列表，保持当前时间。用对象属性输入具体坐标可重新定位。Esc 清除临时定位。
+2. 点击「手动选点」，切换 XY、XZ、ZY 或自由切面，拖动滑块，再点击水域。坐标取采样网格的中心。可暂停后连续比较。「保存为固定测点」把当前坐标写入对象列表，保持当前时间。用对象属性输入具体坐标可重新定位。Esc 清除临时定位。
 3. 在「测量」下方的「测量工具」添加、修改或删除断面和区域。测量定义变动会重新计算。通过「对象属性」中的项目控件调参数，使用相同定时时长对比。
 4. 导入 projects/five.json。项目有 5 个仓、4 个断面、一个区域和一个测点。选择「五仓剖面」，从静水计算到 5 秒。将悬空高度从 3 改为 5 cm，比较第 1 和第 3 个断面的速度。这个文件不在内置项目菜单中，可独立替换。目录中的 five-report.json 为出厂参数的计算摘要。
 
@@ -27,7 +27,7 @@
 
 ### 过滤与颗粒
 
-自定义水仓可用 `rect: [X, Z, 长, 宽]` 与 `base` 确定 3D 位置和底标高，水深来自水路求解结果。留空则用等面积示意仓。可选顶层 `water` 定义水路，`settings.surface` 独立设置三维水面。控件可用 `scope: "link"` 绑定自定义连接的 flow、crest、area、limitArea、cutoff 等字段。详见[水位与管路](WATER.md)。
+自定义水仓可用 `rect: [X, Z, 长, 宽]` 与 `base` 确定 3D 位置和底标高，水深来自水路求解结果。留空则用等面积示意仓。可选顶层 `water` 定义水路，`settings.surface` 独立设置三维水面。控件可用 `scope: "link"` 绑定自定义连接的 flow、crest、area、limitArea、cutoff 等字段。设置 `water.coupled: true` 使分仓水深和支路流量驱动三维求解，另加 `water.particles: true` 追踪动态颗粒。自定义水口用 `intake`、`returnId` 和 `reverseId` 绑定，支持绑定管长、摩阻与局部损失系数。详见[水位与管路](WATER.md)。
 
 对象类型 `media` 表示多孔滤材。可将 `resistance`、`clogging`、`capturePct` 绑定到项目控件。顶层 `tracking` 配置鱼便投放，`hydraulics` 配置单回路泵曲线。增量指令会合并这两项各自的一级字段，显式传 null 可删除对应配置。下例保留模板的入滤断面和回水口，改为底面投放。
 
@@ -54,6 +54,19 @@
 - sections 输出面积 areaCm2、净流量 netLh、反向流量绝对值 reverseLh、平均法向速度 meanNormalCms 和吸附后的中心。沿法向为正。零有效面积时平均速度为空。净流量为面速度乘面积后求和再乘 3.6。流场 CSV 使用单元中心速度，不能代替上述面通量。
 - regions 为轴对齐长方体内水格的 count、minCms、meanCms、maxCms。空区返回空值。probes 是固定点速度分量，extrema.min 和 extrema.max 包含 position、velocity 和 speedCms。单位分别为 cm、cm/s 和 cm/s。
 
+### 矢量场与自由切面
+
+底部显示菜单的「矢量场」和「切片」共用切面控制器。切换显示方式或暂停后调切面不消耗模拟时间。「自由切面」支持双角度和偏移。「按视角切」用相机朝向确定切面，先穿过计算域中心，再调偏移。「正对」沿法线查看。选择「测量」→「手动选点」可从切面选取对应水格。全水深平均没有唯一取样高度，手动选点时改用水平切面。
+
+```json
+{"ui":{"display":"vectors","plane":{"axis":"free","at":50,"yaw":35,"tilt":20,"density":18,"length":1,"heat":"speed"}}}
+```
+
+- `axis` 取 x、y、z 时分别垂直于 X、Y、Z 轴。取 free 时，法线方位角 yaw 从 +Z 朝 +X 旋转，范围 −180° 到 180°，仰角 tilt 从水平面朝 +Y 旋转，范围 −90° 到 90°。位置 at 取 0 到 100，指沿法线从计算域包围盒最小投影到最大投影的百分比。50 穿过包围盒中心。UI 也可输入厘米，斜面以中心为零点。
+- 切面和湿网格相交后逐格着色，水格中的三维速率用于底色，箭头仅表示速度在面内的投影。垂直穿过切面的水流可能有颜色却没有箭头。箭头随弱流缩短，强流限长，靠近边缘可能缩短或省略。用手动选点读准确数值。自由切面只影响显示和选点，`flowSection` 仍为沿坐标轴的测流断面。
+- `axis: "average"` 仅适用于 vectors。逐列排除固体与空气，水平速度分量分别带符号平均。相反的流动会抵消。默认底色 slow 表示本列三维速率低于 1 cm/s 的水格比例。speed 显示三维速率大小的算术平均，none 隐藏底色。普通平面上 slow 按 speed 显示。所有值来自当前帧，未做时间平均。
+- `density` 取 6 至 45 的整数，代表长边的采样密度，`length` 是 0.5 至 1.6 的箭长倍数。浏览器可以调用 `FlowLab.setDisplay('vectors',{axis:'average',heat:'slow'})`，也可调用 `FlowLab.setDisplay('slice',{axis:'free',yaw:60,tilt:35,at:40})`。点「设为默认」会把当前显示模式、切面参数和相机方向写入项目。用 `/?project=pond4&display=vectors` 可直接进入第四种裸缸的矢量图。
+
 ### 可复用面板
 
 controls 数组中的每个数字控件声明 id、label、unit、可选 min 与 max、targets 数组。取第一个目标反算面板初值。一个控件可同时驱动多个数值字段。每个目标写入「控件值 × scale + offset」，默认系数为 1 和 0。使用已有数字字段，禁止脚本和任意属性访问。
@@ -64,7 +77,7 @@ controls 数组中的每个数字控件声明 id、label、unit、可选 min 与
 
 目标 scope 默认 object，另支持 domain、settings、measurement。对象和测量需要 id。field 支持位置、尺寸、角度分量如 position.1，或 flow、diameter、spray.holes、drag、level、frequency、keyframes.1.ax、width 等。使用 values 发送增量可以联动全部目标。直接用 ops 改对象只修改指定字段，需自行维护约束。改变几何时检查断面是否仍覆盖通道。
 
-ui.title、hint、seconds 定义参数区标题、说明和定时按钮。ui.camera 可给相机方向，display 取 lines、particles、slice、off，locate 可取 max 或 min。ui.profile.z 必须是恰好两个有限数字组成的递增数组 [起点, 终点]，单位 cm，表示沿前后方向取平均的范围。区间须与水域相交，name 是按钮标题，labels 中提供 x 与 text 用作顶部标注，另给 y 则为水域内标注。ui.referenceFlow 只用于所有断面串联的场景，填入参考水口 ID。分支结构不要启用串联流量校验。
+ui.title、hint、seconds 定义参数区标题、说明和定时按钮。ui.camera 可给相机方向，display 取 lines、particles、slice、vectors、off，locate 可取 max 或 min。ui.profile.z 必须是恰好两个有限数字组成的递增数组 [起点, 终点]，单位 cm，表示沿前后方向取平均的范围。区间须与水域相交，name 是按钮标题，labels 中提供 x 与 text 用作顶部标注，另给 y 则为水域内标注。ui.referenceFlow 只用于所有断面串联的场景，填入参考水口 ID。分支结构不要启用串联流量校验。
 
 ### 运动
 

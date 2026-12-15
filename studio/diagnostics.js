@@ -1,6 +1,8 @@
 import check from './schemaCheck.js'
 import {normalize,compose,clone} from './model.js'
 import {validateProject} from './project.js'
+import {coupled} from './water.js'
+import {coupling} from './coupling.js'
 import {grid,cellAt,sprayWarning} from './grid.js'
 import {layout,fromText} from './layout.js'
 
@@ -137,7 +139,9 @@ export function inspectProject(input,base){
    if(!check(candidate))throw Error(explain(check.errors[0]))
  }catch(e){issue('error','project.invalid','/',e.message);return finish()}
  try{
-   const {g,wet,cells,actual,volume,warnings}=grid(candidate)
+   const field=grid(candidate,coupled(candidate))
+   if(coupled(candidate))coupling(candidate,field).update(0)
+   const {g,wet,cells,actual,volume,warnings}=field
    report.summary={objects:candidate.objects.length,measurements:candidate.measurements.length,controls:candidate.controls.length,
      grid:[g.nx,g.ny,g.nz],fluidCells:cells.length,volumeL:volume,ports:actual}
    for(const warning of warnings)if(warning!==sprayWarning)issue('warning','grid.warning','/objects',warning)

@@ -46,8 +46,18 @@
     "water": {
       "type": "object",
       "properties": {
+        "coupled": {
+          "type": "boolean"
+        },
+        "particles": {
+          "type": "boolean"
+        },
         "preset": {
           "enum": [
+            "hob",
+            "tray",
+            "sidebox",
+            "rearbox",
             "loop",
             "ports",
             "rear",
@@ -231,6 +241,23 @@
               "returnId": {
                 "type": "string",
                 "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "reverseId": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+              },
+              "diameter": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "length": {
+                "type": "number"
+              },
+              "lossK": {
+                "type": "number"
+              },
+              "friction": {
+                "type": "number"
               },
               "flow": {
                 "type": "number"
@@ -436,8 +463,56 @@
             "lines",
             "particles",
             "slice",
+            "vectors",
             "off"
           ]
+        },
+        "plane": {
+          "type": "object",
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z",
+                "free",
+                "average"
+              ]
+            },
+            "at": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "yaw": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "tilt": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "heat": {
+              "enum": [
+                "speed",
+                "slow",
+                "none"
+              ]
+            },
+            "density": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 45
+            },
+            "length": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.6
+            }
+          },
+          "required": []
         },
         "locate": {
           "enum": [

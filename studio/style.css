@@ -273,3 +273,29 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
  #wlChart{height:109px}
  .wlTag{font-size:10px;gap:3px;padding:0 4px}
 }
+
+/* Plane controls share the viewer with the existing toolbar. */
+#cut{display:block;z-index:3;width:276px;max-width:calc(100% - 22px);padding:5px 9px;max-height:calc(100% - 152px);overflow:auto}
+#cut .planeRow{display:flex;align-items:center;gap:6px;min-height:31px}
+#cut .planeRow:first-child{gap:3px}
+#cut .planeRow button,#cut select{font-size:12px;padding:0 6px;width:auto;height:27px;border-radius:6px}
+#cut select{color:#046e62;background:#edf8f6;font-weight:600;min-width:0}
+#cut #axis{flex:1}
+#cut input[type=range]{flex:1;min-width:28px;margin:0;width:0;height:21px;cursor:pointer}
+#cut input[type=number]{text-align:right;width:56px;border:1px solid var(--hair);border-radius:4px;padding:3px;font-size:12px;appearance:textfield}
+#cut output{min-width:42px;text-align:right;color:var(--green)}
+#cut small{font-size:11px;color:var(--sub);flex:1}
+#planeOptions{border-top:1px solid var(--hair);padding-top:4px;margin-top:4px}
+#planeFold,#pinPlane{color:#007e6b}
+#legend.slowScale .color{background:linear-gradient(90deg,#009caa,#83cfd3,#edf1e7,#f6c681,#e88948)}
+#stage.cutting #viewBar,#stage.cutting #machine{display:none}
+#stage.cutting #legend{border:1px solid var(--hair);background:#fffffff0;border-radius:8px;padding:7px 10px;width:152px;bottom:auto;top:72px;left:auto;right:17px}
+@media(max-width:1050px){
+ #cut{left:9px;top:68px}
+ #stage.cutting #legend{right:9px}
+}
+@media(max-width:640px){
+ #cut{top:67px;left:8px}
+ #stage.cutting #legend{top:auto;bottom:88px;right:50%;transform:translateX(50%);width:148px;padding:4px 9px;font-size:11px}
+ #display{gap:3px}
+}

@@ -1,3 +1,4 @@
+import {cutCells,drawPlane} from './planes.js'
 import {waves} from './water.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
@@ -119,12 +120,14 @@ function port(root,o,s){
  const local=v=>dir.clone().multiplyScalar(sign*v*r).toArray(),accent=out?0xf78c42:0x03bfb6
  const body=0x263540
  if(o.type!=='pump'){
+   const start=root.children.length
    const a=local(1.6),b=[a[0],Math.max(h-p[1]+r*1.2,a[1]+r),a[2]]
    cylinder(root,a,b,r*.7,body)
    const end=[b[0],b[1],(p[2]<s.domain.size[2]*.5?-1:s.domain.size[2]+1)-p[2]]
    const tube=new T.CatmullRomCurve3([vec([a[0],b[1]-1*r,a[2]]),vec(b),V(b[0],b[1]+.3*r,b[2]+Math.sign(end[2]-b[2])*r),vec(end),V(end[0],b[1]-.75*r,end[2]+Math.sign(end[2]-b[2])*r),V(end[0],b[1]-5*r,end[2]+Math.sign(end[2]-b[2])*r)])
    mesh(root,new T.TubeGeometry(tube,36,r*.7,16),standard(body,{metalness:.2}))
    for(let i of [.4,1.5])cylinder(root,[a[0],b[1]-i*r,a[2]],[a[0],b[1]-(i+.2)*r,a[2]],r*.75,0x4b5f6a)
+   for(const obj of root.children.slice(start))obj.name="extension"
  }
  cylinder(root,local(.1),local(2.3),r*1.09,body)
  for(let i=0;i<5;i++)cylinder(root,local(.65+.3*i),local(.79+.3*i),r*1.125,0x101e25)
@@ -133,7 +136,8 @@ function port(root,o,s){
  cylinder(root,local(-.04),local(.01),r*.91,0x06121c)
  if(out)for(let i=0;i<4;i++)cylinder(root,local(-i*.28),local(-i*.28-.11),r*.9,0x506572)
  const start=dir.clone().multiplyScalar(out?-r*3.7:r*.22)
- root.add(new T.ArrowHelper(dir,start,r*2.9,accent,r*.98,r*.88))
+ const arrow=new T.ArrowHelper(dir,start,r*2.9,accent,r*.98,r*.88)
+ arrow.name='direction';root.add(arrow)
 }
 function plant(group,o,random){
  let v=[],colors=[]
@@ -298,20 +302,6 @@ function traceLines(scene,meta,data,cap,group,mode,particles,dt){
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
    const pt=new T.Points(geo,new T.PointsMaterial({vertexColors:true,size:3,sizeAttenuation:false}))
    group.add(pt)
- }else{
-   const axis=mode[0],j='xyz'.indexOf(axis),r=(j+1)%3,b=(j+2)%3,dims=[g.nx,g.ny,g.nz]
-   for(let a=0;a<dims[r];a++)for(let i=0;i<dims[b];i++){
-     const p=[0,0,0];p[j]=step[j]*(.5+Math.round((dims[j]-1)*Number(mode.slice(1))/100))
-     p[r]=step[r]*(a+.5);p[b]=step[b]*(i+.5)
-     const q=sampleAt(p);if(!q)continue
-     const clr=tint(Math.hypot(...q)).toArray()
-     for(const n of [0,1,2,2,1,3]){
-       let v=[...p];v[r]+=step[r]*(n%2-.5);v[b]+=step[b]*((n>>1)-.5)
-       pos.push(...v);col.push(...clr)
-     }
-   }
-   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
-   mesh(group,geo,flat(0xffffff,.86,{side:T.DoubleSide,vertexColors:true})).renderOrder=6
  }
 }
 export class View{
@@ -322,7 +312,7 @@ export class View{
    renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));el.prepend(renderer.domElement)
    let canvas=renderer.domElement
    this.orbit=new OrbitControls(cam,canvas)
-   this.orbit.maxPolarAngle=Math.PI*.96;this.orbit.minZoom=.05;this.orbit.maxZoom=100
+   this.orbit.maxPolarAngle=Math.PI-.00001;this.orbit.minZoom=.05;this.orbit.maxZoom=100
    this.orbit.addEventListener('change',()=>this.draw())
    this.gizmo=new TransformControls(cam,canvas);this.gizmo.setSize(.8)
    scene.add(this.gizmo.getHelper());this.gizmo.addEventListener('change',()=>this.draw())
@@ -346,10 +336,8 @@ export class View{
    canvas.addEventListener('pointerup',e=>{
      if(this.levelMode||this.moved||!down||Math.hypot(e.offsetX-down[0],e.offsetY-down[1])>4||e.button!==0)return
      const ray=new T.Raycaster();ray.setFromCamera({x:e.offsetX/el.clientWidth*2-1,y:1-e.offsetY/el.clientHeight*2},cam)
-     if(this.pickSlice&&this.meta&&/^[xyz]/.test(this.display)){
-       const {g}=this.meta,k='xyz'.indexOf(this.display[0]),n=[g.nx,g.ny,g.nz][k]
-       const offset=g.step[k]*(.5+Math.round((n-1)*Number(this.display.slice(1))/100))
-       const normal=V().setComponent(k,1),p=ray.ray.intersectPlane(new T.Plane(normal,-offset),V())
+     if(this.pickSlice&&this.section&&!this.section.avg){
+       const p=ray.ray.intersectPlane(this.section.frame.plane,V())
        if(p)this.pickSlice(p.toArray())
        return
      }
@@ -369,6 +357,12 @@ export class View{
    Object.assign(this.cam,{left:-span/2,right:span/2,top:span/ratio/2,bottom:-span/ratio/2,near:.001,far:1e7})
    this.cam.updateProjectionMatrix()
  }
+ facePlane(frame){
+   this.cam.zoom=1
+   this.orbit.target.copy(frame.mid)
+   this.cam.position.copy(frame.mid).addScaledVector(frame.n,Math.max(frame.width,frame.height,10)*4)
+   this.fit();this.orbit.update();this.draw()
+ }
  home(v='iso'){
    if(this.levelLayer)return this.levelLayer.angle(v)
    const [l,h,w]=this.s.domain.size
@@ -383,7 +377,7 @@ export class View{
  }
  rebuild(s,home){
    this.s=s;this.meta=null;this.data=null;this.particles=[];this.mat=null;this.time=0
-   this.gizmo.detach();this.map.clear();clean(this.root);clean(this.flow);clean(this.guides)
+   this.section=null;this.gizmo.detach();this.map.clear();clean(this.root);clean(this.flow);clean(this.guides)
    if(home){clean(this.machine);this.whole=false;this.machine.visible=false}
    const [l,h,w]=s.domain.size
    this.staticWater=new T.Group();this.root.add(this.staticWater)
@@ -456,7 +450,13 @@ export class View{
    if(!force&&dt<.08&&this.time>0&&this.display==='lines'){if(this.mat)this.mat.uniforms.time.value=r.time*.82;this.draw();return}
    this.time=r.time;clean(this.flow);this.mat=null
    this.cap=Math.max(.01,Math.ceil(r.maxCms*10)/10)
-   if(this.display!=='off'&&(r.maxCms>.0001||/^[xyz]/.test(this.display)))this.mat=traceLines(this.s,meta,data,this.cap,this.flow,this.display,this.particles,Math.min(.18,dt))
+   if(this.display==='vectors'||this.display==='slice'){
+     const {axis,at,yaw,tilt}=this.plane
+     const key=[axis,at,yaw,tilt].join('/')
+     if(this.section?.meta!==meta||this.section.key!==key)this.section={...cutCells(meta,this.plane),meta,key}
+     this.vectorCount=drawPlane(this.flow,this.section,meta,data,this.cap,lut,this.plane,this.display==='vectors')
+   }else this.section=null
+   if((this.display==='lines'||this.display==='particles')&&r.maxCms>.0001)this.mat=traceLines(this.s,meta,data,this.cap,this.flow,this.display,this.particles,Math.min(.18,dt))
    const g=meta.g
    if(this.top&&waves(this.s)){
      const p=this.top.geometry.attributes.position
@@ -473,6 +473,7 @@ export class View{
    const group=this.debris
    if(!frame){clean(group);this.draw();return}
    const {results:{count},states,paths}=frame
+   if(group.children.length&&group.children[0].geometry.attributes.position.count!==count)clean(group)
    if(!group.children.length){
      const geo=new T.BufferGeometry()
      for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(3*count),3))
@@ -513,9 +514,10 @@ export class View{
    this.draw()
  }
  draw(){
-   if(!this.s||!this.root)return
+   if(this.deferDraw||!this.s||!this.root)return
    this.renderer.render(this.scene,this.cam)
-   if(this.levelMode){this.levelLayer?.labelsAtCamera();return}
+   this.levelLayer?.labelsAtCamera()
+   if(this.levelMode)return
    let W=this.el.clientWidth,H=this.el.clientHeight
    const mark=document.getElementById('speedPin')
    mark.hidden=!this.pin||!!this.whole

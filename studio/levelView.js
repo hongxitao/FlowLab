@@ -1,3 +1,4 @@
+import {portRates} from './water.js'
 import * as T from 'three'
 
 const v=(...p)=>new T.Vector3(...p)
@@ -26,7 +27,14 @@ export function levelView(view,scene,report,choose){
  const byId=id=>tanks.find(t=>t.id===id)
  const remote=tanks.find(t=>t!==main&&t.base+t.height<main.base&&t.schematic)
  const upper=tanks.find(t=>t!==main&&t.base>main.base+main.height)
- const plumbing=!!(remote||upper)
+ const plumbing=!!(remote||upper||tanks.some(t=>t.schematic)||report.links.some(l=>l.type==='loop'))
+ const routes=[],hidden=[],arrows=[]
+ for(const q of report.links){
+   for(const id of [q.intake,q.returnId])if(id)view.map.get(id)?.traverse(obj=>{
+     if(plumbing&&obj.name==='extension'){obj.visible=false;hidden.push(obj)}
+     if(obj.name==='direction')arrows.push({id,obj,base:obj.quaternion.clone(),start:obj.position.clone()})
+   })
+ }
  const extent=Math.max(...tanks.flatMap(t=>[t.w,t.d,t.height]))
  const color=i=>waterColors[i%waterColors.length]
  const tags=[],markers=[]
@@ -89,6 +97,7 @@ export function levelView(view,scene,report,choose){
      const high=Math.max(a.base+a.height,b.base+b.height)+.3*Math.min(a.w,b.w)
      const r=Math.sqrt(q.area/Math.PI)
      const u=pipe([v(a.x,a.base+(q.cutoff??0),a.z),v(a.x,high-r,a.z),v((a.x+b.x)/2,high+r,(a.z+b.z)/2),v(b.x,high-r,b.z),v(b.x,b.base+(q.cutoff??0),b.z)],r,0x304b62)
+     track(q,u.geometry.parameters.path,r)
      markers.push({q,part:u,shade:0x304b62})
      bounds.expandByPoint(v(a.x,high+2*r,a.z))
    }
@@ -107,47 +116,53 @@ export function levelView(view,scene,report,choose){
      if(q.crest>0)mesh(new T.CylinderGeometry(r,r,q.crest,16),new T.MeshStandardMaterial({color:0x60798b}),a.x+a.w*.28,y-q.crest/2,a.z)
    }
  }
- // Render equivalent plumbing only where the hydraulic graph connects
- // external reservoirs. Routing is illustrative, with no added pipe loss.
- if(plumbing){
-   const pipeGrey=0x465c70
-   function route(points,r){
-     const corners=points.map(p=>v(...p)).filter((p,i,a)=>!i||p.distanceTo(a[i-1])>.001)
-     for(let j=0;j<corners.length-1;j++){
-       const a=corners[j],b=corners[j+1],axis=b.clone().sub(a)
-       const m=mesh(new T.CylinderGeometry(r,r,axis.length(),18),new T.MeshStandardMaterial({color:pipeGrey}),...a.clone().lerp(b,.5).toArray())
-       m.quaternion.setFromUnitVectors(v(0,1,0),axis.normalize())
-       if(j>0)mesh(new T.SphereGeometry(r*1.12,16,12),new T.MeshStandardMaterial({color:pipeGrey}),...a.toArray())
-     }
-     for(const p of corners)bounds.expandByPoint(p)
+ // Pipe runs are schematic. The equivalent length used by the hydraulic
+ // solver comes from the project, not the automatically routed elbows.
+ function track(q,path,r){
+   const arrow=mesh(new T.ConeGeometry(1.65*r,4*r,12),new T.MeshBasicMaterial({color:0x00e2cd,depthTest:false,transparent:true}),0,0,0)
+   arrow.renderOrder=10
+   const back=report.links.find(l=>l.type==='backflow'&&l.from===q.to&&l.to===q.from&&(!l.reverseId||[q.intake,q.returnId].includes(l.reverseId)))
+   routes.push({arrow,path,idx:report.links.indexOf(q),reverse:report.links.indexOf(back),q})
+ }
+ function route(q,points,r){
+   const path=new T.CurvePath()
+   const corners=points.map(p=>v(...p)).filter((p,i,a)=>!i||p.distanceTo(a[i-1])>.001)
+   const mat=new T.MeshStandardMaterial({color:0x425d71})
+   for(let j=0;j<corners.length-1;j++){
+     const a=corners[j],b=corners[j+1],axis=b.clone().sub(a)
+     path.add(new T.LineCurve3(a,b))
+     const m=mesh(new T.CylinderGeometry(r,r,axis.length(),18),mat,...a.clone().lerp(b,.5).toArray())
+     m.quaternion.setFromUnitVectors(v(0,1,0),axis.normalize())
+     if(j>0)mesh(new T.SphereGeometry(r*1.12,16,12),mat,...a.toArray())
    }
-   const pump=report.links.find(l=>l.type==='pump')
-   if(pump){
-     const a=byId(pump.from),b=byId(pump.to)
-     const s=scene.objects.find(o=>o.id===pump.intake)?.position
-     const p=scene.objects.find(o=>o.id===pump.returnId)?.position
-     const x0=a===main&&s?s[0]:a.x-a.w*.28,z0=a===main&&s?s[2]:a.z
-     const x1=b===main&&p?p[0]:b.x+b.w*.28,z1=b===main&&p?p[2]:b.z
-     const bottom=a.base+(pump.cutoff??0),lip=b.base+b.height+2
-     const y=b.base+(report.links.find(l=>l.type==='backflow'&&l.from===b.id)?.cutoff??(b===main&&p?p[1]:b.height*.65))
-     const radius=Math.min(1,main.w*.022,a.d*.075,b.w*.07)
-     const offset=main.z-main.d*.5-radius*2
-     route([[x0,bottom,z0],[x0,a.base+a.height+2,z0],[x0,a.base+a.height+2,offset],[x0,lip,offset],[x1,lip,offset],[x1,lip,z1],[x1,y,z1]],radius)
-     mesh(new T.BoxGeometry(radius*5,radius*4,radius*5),new T.MeshStandardMaterial({color:0x293e50}),x0,bottom,z0)
-     for(const m of markers)if(m.q===pump)m.part.position.set(x0,bottom,z0)
+   for(const p of corners)bounds.expandByPoint(p)
+   if(corners.length>1)track(q,path,r)
+ }
+ for(const q of report.links){
+   const a=byId(q.from),b=byId(q.to)
+   if(!a||!b||q.type==='backflow'||q.wetBoth)continue
+   const pos=id=>scene.objects.find(o=>o.id===id)?.position
+   const p=pos(q.intake),t=pos(q.returnId)
+   const r=Math.min(1,main.w*.022,a.d*.075,b.w*.07,Math.sqrt((q.limitArea||q.area||10)/Math.PI))
+   if(q.type==='pump'||q.type==='loop'){
+     if(!plumbing&&!p&&!t)continue
+     const start=p?[p[0],origin+p[1],p[2]]:[a.x-a.w*.28,a.base+(q.cutoff??0),a.z]
+     const end=t?[t[0],origin+t[1],t[2]]:[b.x+b.w*.28,b.base+b.height*.65,b.z]
+     const [x,y,z]=start,[X,Y,Z]=end,h=a.base+a.height+2,H=b.base+b.height+2
+     const offset=main.z-main.d*.5-r*2
+     route(q,[start,[x,h,z],[x,h,offset],[x,H,offset],[X,H,offset],[X,H,Z],end],r)
+     if(!p)mesh(new T.BoxGeometry(r*5,r*4,r*5),new T.MeshStandardMaterial({color:0x293e50}),...start)
+     for(const m of markers)if(m.q===q)m.part.position.set(x,a.base+(q.cutoff??0),z)
+     continue
    }
-   const drop=report.links.find(l=>l.type==='weir'&&l.limitArea||l.type==='siphon'&&!l.wetBoth)
-   if(drop){
-     const a=byId(drop.from),b=byId(drop.to)
-     const x0=a.x+a.w*.28,x1=b.x+b.w*.28,y1=b.base+b.height+2
-     const r=Math.min(a.w*.14,Math.sqrt((drop.limitArea||drop.area)/Math.PI))
-     if(a===main){
-       const offset=main.z-main.d*.5-3*r
-       const y0=main.base+(drop.cutoff??drop.crest)
-       route([[x0,y0,a.z],[x0,a.base+a.height+2,a.z],[x0,a.base+a.height+2,offset],[x0,y1,offset],[x1,y1,offset],[x1,y1,b.z],[x1,b.base+b.height*.88,b.z]],r)
-       for(const m of markers)if(m.q===drop)m.part.position.set(x0,y0,a.z)
-     }else route([[x0,a.base,a.z],[x0,y1,a.z],[x1,y1,a.z],[x1,y1,b.z],[x1,b.base+b.height*.88,b.z]],r)
-   }
+   if(!plumbing||!['weir','siphon','opening'].includes(q.type))continue
+   const x=p?.[0]??a.x+a.w*.28,z=p?.[2]??a.z
+   const y=p?origin+p[1]:a.base+(q.cutoff??q.crest??0)
+   const X=t?.[0]??b.x+b.w*.28,Z=t?.[2]??b.z,Y=t?origin+t[1]:b.base+b.height*.75
+   if(b.base+b.height<a.base){
+     const offset=main.z-main.d*.5-3*r,H=b.base+b.height+2,h=q.type==='siphon'?a.base+a.height+2:y
+     route(q,[[x,y,z],[x,h,z],[x,h,offset],[x,H,offset],[X,H,offset],[X,H,Z],[X,Y,Z]],r)
+   }else route(q,[[x,y,z],[X,y,z],[X,y,Z],[X,Y,Z]],r)
  }
  const center=bounds.getCenter(v()).add(parts.position),size=bounds.getSize(v())
  view.scene.add(parts)
@@ -203,6 +218,21 @@ export function levelView(view,scene,report,choose){
  }
  function update(f,focus,warned){
    selected=focus
+   const rates=portRates(report.links,f.flow)
+   for(const {id,obj,base,start} of arrows){
+     const rate=rates.get(id)
+     obj.visible=!!rate;obj.quaternion.copy(base);obj.position.copy(start)
+     if(rate<0){obj.rotateX(Math.PI);obj.position.negate()}
+   }
+   for(const {arrow,path,idx,reverse,q} of routes){
+     const rate=f.flow[idx]-(f.flow[reverse]||0)
+     arrow.visible=Math.abs(rate)>.01
+     if(!arrow.visible)continue
+     const t=(.35+f.time*.4)%1,u=rate>0?t:1-t
+     arrow.position.copy(path.getPoint(u))
+     arrow.quaternion.setFromUnitVectors(v(0,1,0),path.getTangent(u).multiplyScalar(Math.sign(rate)))
+     arrow.material.color.set(rate<0?0xe94e32:['pump','loop'].includes(q.type)?0x00bda7:0xff992d)
+   }
    const occurred=report.events.filter(e=>e.time<=f.time+1e-8)
    const alarmed=new Set()
    for(const e of occurred){
@@ -241,6 +271,8 @@ export function levelView(view,scene,report,choose){
      if(disposed)return
      disposed=true
      tags.forEach(el=>el.remove())
+     for(const obj of hidden)obj.visible=true
+     for(const {obj,base,start} of arrows){obj.visible=true;obj.quaternion.copy(base);obj.position.copy(start)}
      parts.removeFromParent()
      parts.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
      if(view.levelLayer===layer)view.levelLayer=null

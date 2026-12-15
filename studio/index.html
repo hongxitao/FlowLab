@@ -22,8 +22,26 @@
 <button id="wlExit">退出测试</button><button id="wlBack">背面</button><button id="wlDetail" title="放大所选仓">局部</button><button id="wlLabels">标注</button></div>
 <div id="wlWarnings" role="status" aria-live="polite" hidden></div>
 <div id="wlInfo" hidden></div>
-<div id="cut" hidden class="float"><select id="axis" aria-label="切片平面"><option value="z">XY 正视</option><option value="y">XZ 俯视</option><option value="x">ZY 侧视</option></select><input aria-label="切片位置" type="range" min="0" max="100" value="50" id="slice"><span id="percent">50%</span></div>
-<div id="legend"><div>流速 <small>cm/s</small></div><div class="color"></div><div id="tick"></div></div>
+<div id="cut" hidden class="float">
+ <div class="planeRow">
+  <select id="axis" aria-label="切片平面"><option value="average">全水深平均</option><option value="y">XZ 俯视</option><option value="z">XY 正视</option><option value="x">ZY 侧视</option><option value="free">自由切面</option></select>
+  <button id="facePlane" title="沿法线正视切面">正对</button><button id="fromCamera" title="用当前视线作为切面法线">按视角切</button>
+  <button id="planeFold" aria-label="折叠切面参数" aria-expanded="true">收起</button>
+ </div>
+ <div id="planeOptions">
+  <div id="planeDepth" class="planeRow"><label for="slice">位置</label><input aria-label="切片位置" type="range" min="0" max="100" step="0.1" value="50" id="slice"><input type="number" step="any" id="planeCm" aria-label="切面位置 cm"><span>cm</span></div>
+  <div id="planeFree" hidden>
+   <div class="planeRow"><label for="azimuth">方位</label><input type="range" id="azimuth" min="-180" max="180" step="1"><output id="yawText"></output></div>
+   <div class="planeRow"><label for="elevation">仰角</label><input type="range" id="elevation" min="-90" max="90" step="1"><output id="tiltText"></output></div>
+  </div>
+  <div id="vectorOpts" hidden>
+   <div class="planeRow"><label for="vectorHeat">底色</label><select id="vectorHeat"><option value="slow">低速占比</option><option value="speed">流速</option><option value="none">无底色</option></select><label for="vectorSize">箭长</label><input type="range" id="vectorSize" min="0.5" max="1.6" step="0.1" value="1"></div>
+   <div class="planeRow"><label for="vectorDensity">密度</label><input type="range" id="vectorDensity" min="6" max="45" step="1" value="18"><output id="densityText"></output></div>
+  </div>
+  <div class="planeRow"><small id="planeHint"></small><button id="pinPlane">设为默认</button></div>
+ </div>
+</div>
+<div id="legend"><div id="scaleTitle">流速 <small>cm/s</small></div><div class="color"></div><div id="tick"></div></div>
 <div class="bottom overlay"><div class="float playback">
 <button class="green" id="play"></button><button id="restart" title="从静水重算"></button><input id="wlRange" type="range" min="0" step="any" aria-label="水位时间轴" hidden><button id="timer" title="定时计算"></button><label><select id="speed" aria-label="模拟速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select></label><i></i><button id="display"></button></div></div>
 <button id="mobileLeft" class="float mobile" title="场景对象"></button><button id="mobileRight" class="float mobile" title="属性"></button>

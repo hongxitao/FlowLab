@@ -235,7 +235,7 @@ function loss(s,q){
  return (q.media||[]).reduce((sum,id)=>sum+mediaSlope(obj(s,id)),0)
 }
 const labels={stop:'停电',restart:'来电',spill:'溢水',dry:'吸口露出 / 停流',break:'断虹吸',unprimed:'未灌水',stall:'扬程不足'}
-export function levels(s,w=s.water??defaultsWater(s),initialOnly=false,spacing=Infinity){
+export function levels(s,w=s.water??defaultsWater(s),initialOnly=false,spacing=Infinity,onTransfer=null){
  const {tanks,links}=network(s,w),seconds=initialOnly?0:w.seconds??(['sump','siphon','backpack'].includes(w.preset)?180:90)
  const period=Math.min(spacing,seconds/180)
  const n=tanks.length,m=links.length
@@ -359,6 +359,7 @@ export function levels(s,w=s.water??defaultsWater(s),initialOnly=false,spacing=I
      }
      min[i]=Math.min(min[i],depth[i]);max[i]=Math.max(max[i],depth[i])
    }
+   onTransfer?.(time,dt,rates,depth,spill)
    time+=dt;steps++
  }
  const lost=spill.reduce((a,b)=>a+b,0)

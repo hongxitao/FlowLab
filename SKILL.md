@@ -13,6 +13,8 @@ description: 在 FlowLab 中替用户搭建可编辑三维水域、进排水和�
 
 ## 水位与管路
 
+用户要检查停电溢水或来电自恢复时，用 `flow_outage` 或 `node dist/agent.mjs outage case.json`。例 `{"template":"overflow","outage":{"links":{"down":{"crest":37}}}}`。优先读现有项目，用 levels 核实连接和仓位 ID，只覆盖已知参数。标明沿用的模板参数或自动补齐的时间。分别回答停电时有无溢水、复电后有无溢水、泵是否出流、回路是否持续恢复。列出最小安全余量、溢水位置和体积、故障时间。仅 circulation.status 为 restored 时报告模拟循环持续恢复，泵控制器自动上电是模型假设。详见 WATER.md。
+
 传统穿底溢流用 `overflow` 模板，U 管背包用 `backpack`。两者独立。前者可用 values 调 flow、angle、gap、valve、clog、break。自定义水路可用 path 指定管道或开放水道的折点，位置按水路公共标高填写。外仓滤材用 networkOnly 并在 opening.media 显式引用。详见 WATER.md。
 
 草缸可以保留现有进出水口。需要独立注水或抽水时用 water.preset 为 ports。背滤、侧滤、周转箱、虹吸背包分别参考 filtered 配合 water.preset 为 rear、side、tote、backpack 示例。给每个自定义水仓提供 rect [左后角 X, 左后角 Z, 长, 宽] 和底标高 base，让回放水面与隔板对齐。阅读 WATER.md，用 node dist/agent.mjs levels 项目文件.json 或 flow_levels 计算停电、复电、溢水和吸口风险。water.warnCm 默认 1 cm，填 0 时关闭提前预警。一起检查报告 alerts 的高低水位预警及 events 的停电、复电和故障。用户可在主工作台点「测试」，点右侧事件同步查看模型和曲线。联算设 water.coupled 为 true，流场用 fixed 或静置 auto。简易模块有 loop、hob、tray、sidebox、rearbox、sump、siphon、backpack。自定义水路按实际支路绑定 intake、returnId、reverseId。用 node dist/agent.mjs run 项目文件.json - 目标秒数 核对 report.coupling 和各口有符号流量。动态鱼便另设 water.particles 为 true。向用户说明水量驱动三维边界，局部压力不回传，等效外仓不解三维速度。

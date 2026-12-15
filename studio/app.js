@@ -1,3 +1,4 @@
+import {outage} from './outage.js'
 import {levelView} from './levelView.js'
 import {waterPanel,liveWarnings} from './waterPanel.js'
 import {levels,waves,surfaces} from './water.js'
@@ -928,7 +929,7 @@ function openWater(initial){
  waterTest={...panel,prior}
 }
 $('water').onclick=$('test').onclick=()=>openWater()
-window.FlowLab={levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
+window.FlowLab={outage:options=>outage(scene,options),levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
 setDisplay('lines')
 if($('embedded'))setScene(JSON.parse($('embedded').textContent),{home:true,warm:true})
 else{

@@ -1,3 +1,4 @@
+import {outage} from './outage.js'
 import {levels} from './water.js'
 import {inspectProject,parseInput} from './diagnostics.js'
 import {projectSchema} from './schema.js'
@@ -20,6 +21,11 @@ function apply(a){
 
  if(a.action==='schema')return {...apiDoc,projectSchema,example:template('channel')}
  let s=edit(a.scene||(!a.template?(currentScene()):null),a)
+ if(a.outage!==undefined&&a.action!=='outage')throw Error('outage 参数仅用于 outage 命令或 flow_outage')
+ if(a.action==='outage'){
+   if(a.seconds!=null)throw Error('停电试算时长请填写 outage.seconds')
+   return outage(s,a.outage)
+ }
  if(a.action==='levels')return levels(s)
  if(a.action==='get')return s
  const r=run(s,a.seconds??(a.action==='simulate'?3:0),a.action==='run'&&!!traceFile)
@@ -33,7 +39,11 @@ function apply(a){
 const [cmd,input,outfile,seconds,traceFile]=process.argv.slice(2)
 const print=x=>console.log(JSON.stringify(x))
 if(cmd==='mcp'){
- const tools=['schema','get','levels','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({levels:'Simulate water storage, power loss and siphon break without running CFD; time in water.seconds',diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},water:projectSchema.properties.water,tracking:{type:'object',description:'Frozen-field particle experiment. Use template filtered or supply count, seconds, settling, lift, center, size, entry and returnId.'},hydraulics:{type:'object',description:'Series pump curve [L/h,cm] pairs, staticHead and pipeHead in cm'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},seconds:{type:'number',minimum:0,maximum:180}}}}))
+ const changes={type:'object',additionalProperties:{type:'object'}}
+ const experiment={type:'object',additionalProperties:false,description:'Read-only overrides. Use links and tanks keyed by ID, e.g. {"links":{"down":{"crest":37}}}. Units cm, cm², L/h and seconds.',properties:{
+   seconds:{type:'number',minimum:.1,maximum:3600},stopAt:{type:'number',minimum:0},restartAt:{type:'number',minimum:0},
+   holdSeconds:{type:'number',exclusiveMinimum:0},minFraction:{type:'number',exclusiveMinimum:0,maximum:1},tanks:changes,links:changes}}
+ const tools=['schema','get','levels','outage','simulate','publish','diagnose'].map(action=>({name:'flow_'+action,description:({outage:'Check power failure, spills by phase, pump restart and sustained circulation. Use a project or template and optional outage overrides. No publishing.',levels:'Simulate water storage, power loss and siphon break without running CFD; time in water.seconds',diagnose:'Inspect a full project passed as scene. Returns issues and suggested changes without modifying or publishing.',schema:'Get modeling conventions and example',get:'Get current or build new project JSON',simulate:'Build and simulate a scene without changing the browser project',publish:'Explicitly publish a validated scene to this local workspace for preview'})[action],inputSchema:{type:'object',properties:{...(action==='outage'?{outage:experiment}:{}),design:{type:'object',description:'Aquarium design in cm: length, width, height, level, flow, diameter, inlet and outlet (left-high, left-low, right-high, right-low), probes, bare. Or preset rear (60x40x40) with depth, flow, level, gap, crest and angle. Or preset mytank (photo aquarium) with flow, elevation deg, skimmer %, holes, holeDiameter cm, span cm and drag /s. Or preset no3 with frequency, angle, duration, volumeMl.'},template:{type:'string',enum:apiDoc.templates},scene:{type:'object'},name:{type:'string'},domain:{type:'object'},settings:{type:'object'},water:projectSchema.properties.water,tracking:{type:'object',description:'Frozen-field particle experiment. Use template filtered or supply count, seconds, settling, lift, center, size, entry and returnId.'},hydraulics:{type:'object',description:'Series pump curve [L/h,cm] pairs, staticHead and pipeHead in cm'},controls:{type:'array',items:{type:'object'}},values:{type:'object'},measurements:{type:'array',items:{type:'object'}},ui:{type:'object'},ops:{type:'array',items:{type:'object'}},...(action==='outage'?{}:{seconds:{type:'number',minimum:0,maximum:180}})}}}))
  for await(const line of createInterface({input:process.stdin})){
    let m
    try{
@@ -84,7 +94,7 @@ if(cmd==='mcp'){
    print({size:scaled,faces:vertices.length/9})
  }
  else{
-   if(!['build','validate','levels','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, diagnose, repair, page, build, levels, run, validate, publish, get, mcp')
+   if(!['build','validate','levels','outage','run','publish','page'].includes(cmd))throw Error('Commands: template, mesh, schema, diagnose, repair, page, build, levels, outage, run, validate, publish, get, mcp')
    const raw=readFileSync(input==='-'?0:input,'utf8')
    if(cmd==='validate'){
      const {report}=inspectProject(raw,currentScene())
@@ -94,8 +104,9 @@ if(cmd==='mcp'){
      }
    }
    const a=parseInput(raw)
-   const r=apply({...((a.version||(a.domain&&a.objects))?{scene:a}:a),action:cmd,seconds:cmd==='run'?Number(seconds??a.seconds??3):0})
-   if(cmd==='levels')print(r)
+   const request=(a.version||(a.domain&&a.objects))?{scene:a,outage:a.outage}:a
+   const r=apply({...request,action:cmd,seconds:cmd==='run'?Number(seconds??a.seconds??3):cmd==='outage'?request.seconds:0})
+   if(cmd==='levels'||cmd==='outage')print(r)
    else if(cmd==='page'){
      if(!outfile||resolve(outfile)===join(home,'index.html'))throw Error('请选择新的 HTML 文件名')
      const html=readFileSync(join(home,'index.html'),'utf8')
@@ -109,6 +120,6 @@ if(cmd==='mcp'){
      writeFileSync(traceFile,JSON.stringify(traceExport(r.scene,r.field.replay)),{flag:'wx'})
    }
    if(cmd==='run'&&outfile&&outfile!=='-')writeFileSync(outfile,csv(r.field.g,r.field.wet,r.field.data))
-   if(cmd!=='levels')print(cmd==='build'&&!outfile?r.scene:r.report)
+   if(cmd!=='levels'&&cmd!=='outage')print(cmd==='build'&&!outfile?r.scene:r.report)
  }
 }catch(e){console.error(e.message);process.exitCode??=1}

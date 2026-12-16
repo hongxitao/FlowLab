@@ -201,6 +201,6 @@ python study/run.py
 
 FlowLab 的原创部分采用 [PolyForm Noncommercial 1.0.0](LICENSE)。你可以用它研究自家鱼缸、制作 DIY 设备、修改求解器，或在水族社区免费分享改版。分发全部或部分软件时，请一并提供许可证全文或[官方链接](https://polyformproject.org/licenses/noncommercial/1.0.0)，并保留 [NOTICE](NOTICE) 中以 `Required Notice:` 开头的声明。
 
-个人和公司若想销售软件、开设收费仿真服务或将它集成到商业产品中，请先联系 [hongxitao](https://github.com/hongxitao) 获取单独的商业授权。可在仓库 Issues 中简述用途，请勿公开联系方式等敏感信息。
+个人和公司若想销售软件、开设收费仿真服务或将它集成到商业产品中，请先联系作者。可在仓库 Issues 中简述用途，请勿公开联系方式等敏感信息。
 
 上面是便于阅读的中文摘要。具体范围以英文许可正文为准，其中对教育机构、公共研究机构等另有规定。Three.js、Lucide、AssemblyScript、Ajv、fflate 等第三方组件沿用各自的许可证。离线网页保留了相应声明。

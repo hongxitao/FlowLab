@@ -1,3 +1,4 @@
+import {geometryGuide, plantGuide} from './guide.js'
 import {outage} from './outage.js'
 import {levelView} from './levelView.js'
 import {waterPanel,liveWarnings} from './waterPanel.js'
@@ -783,7 +784,7 @@ function applyJson(a){
 }
 const example={template:'channel',measurements:[{id:'check',name:'通道断面',type:'flowSection',normal:[1,0,0],center:[26,10,10],width:20,height:20}],controls:[{id:'flow',label:'循环流量',unit:'L/h',min:0,max:2000,targets:[{id:'in',field:'flow'},{id:'out',field:'flow'}]}],name:'双挡板循环测试',ops:[{op:'delete',id:'wall2'},{op:'set',id:'in',patch:{flow:900,rotation:[0,-10,0]}},{op:'set',id:'out',patch:{flow:900}},{op:'add',object:{id:'sensor',type:'probe',position:[40,6,12]}}],seconds:4}
 function prompt(){
- return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、overflow、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
+ return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是实体中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、overflow、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n'+geometryGuide+'\n'+plantGuide+'\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
 }
 async function copy(text){
  const status=$('modelStatus'),manual=$('manualCopy')
@@ -798,7 +799,7 @@ async function copy(text){
  status.scrollIntoView({block:'nearest'})
 }
 $('agent').onclick=()=>{
- const body=modelingPanel(location.protocol!=='file:',scene.objects.some(o=>o.type==='mesh'))
+ const body=modelingPanel(!PUBLIC_BUILD&&location.protocol!=='file:',scene.objects.some(o=>o.type==='mesh'),PUBLIC_BUILD)
  dialog('模板与外部 Agent',body,'从模板新建',()=>{
    if(mode()==='local'){
      const s=layout(readPreset())
@@ -826,7 +827,7 @@ $('agent').onclick=()=>{
  $('copyScene').onclick=()=>copy(JSON.stringify(scene))
  $('sourceEdit').onclick=()=>{$('payload').value=JSON.stringify(scene,null,2);$('payload').focus()}
  $('example').onclick=()=>$('payload').value=JSON.stringify(example,null,2)
- if($('sync'))$('sync').onclick=()=>sync(true)
+ if(!PUBLIC_BUILD&&$('sync'))$('sync').onclick=()=>sync(true)
 }
 async function sync(force=false){
  if(location.protocol==='file:'){if(force)$('err').textContent='离线文件请使用 JSON 导入';return}
@@ -935,8 +936,10 @@ if($('embedded'))setScene(JSON.parse($('embedded').textContent),{home:true,warm:
 else{
  const pid=new URLSearchParams(location.search).get('project')||location.pathname.split('/').pop().replace(/\.html$/,'')
  openProject(Object.hasOwn(catalog,pid)?pid:'rear')
- sync()
- if(location.protocol!=='file:')setInterval(()=>{if(!document.hidden)sync()},4500)
+ if(!PUBLIC_BUILD&&location.protocol!=='file:'){
+   sync()
+   setInterval(()=>{if(!document.hidden)sync()},4500)
+ }
 }
 
 const initialMode=new URLSearchParams(location.search).get('display')

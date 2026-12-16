@@ -35,7 +35,7 @@ function field([key,label,unit,value,min=.01,max,step='any']){
   '<input type="number" required name="'+key+'" value="'+value+'" min="'+min+'" step="'+step+'"'+(max==null?'':' max="'+max+'"')+'>'
  return '<label>'+label+(select?'':' <small>'+unit+'</small>')+control+'</label>'
 }
-export function modelingPanel(online,hasMesh){
+export function modelingPanel(online,hasMesh,hosted=false){
  return `<div id="modeling">
  <div class="modelModes" role="group" aria-label="建模方式">
  <button type="button" id="localMode">本地模板</button>
@@ -51,6 +51,7 @@ export function modelingPanel(online,hasMesh){
  <fieldset id="externalPanel">
  <p>在你自己的 AI 对话里描述需求。FlowLab 不会自动发送项目或调用模型。</p>
  <h4>用聊天工具建模</h4>
+ ${hosted?'<p>新建鱼缸可分享 <a href="/ai/" target="_blank" rel="noopener">AI 建模指南和长条吸口示例</a>。若需修改当前项目或 AI 无法联网，请复制下方说明。</p>':''}
  <ol><li>复制说明，粘贴到 ChatGPT 等工具，补充你的设计要求。</li>
  <li>把返回的内容粘到「项目 JSON」或用顶部「导入」打开项目文件。</li></ol>
  <div class="modelNote">说明包含当前项目、字段规范和示例，分享前请检查内容。${hasMesh?'导入的网格已省略顶点，请另附完整项目文件。':''}</div>
@@ -61,7 +62,7 @@ export function modelingPanel(online,hasMesh){
  <h4>用本机 Codex 联动</h4>
  <p>在 VS Code 打开完整工程，用 Node.js 22+ 运行 <code>npm start</code>。在 Codex 里发送建模任务，发布后本机网页会自动接收模型。</p>
  <div class="row"><button type="button" id="codexTask">复制 Codex 任务</button>${online?'<button type="button" id="sync">读取已发布项目</button>':''}</div>
- <p>${online?'仅接收同目录发布的模型，浏览器里的手动修改请先导出。':'当前为离线文件。联动请打开本机服务地址 http://127.0.0.1:3000/ 。'}</p>
+ <p>${online?'仅接收同目录发布的模型，浏览器里的手动修改请先导出。':hosted?'公开站不接收本机发布。请在运行服务的电脑上打开本机地址。':'当前为离线文件。联动请打开本机服务地址 http://127.0.0.1:3000/ 。'}</p>
  <details><summary>命令行与 MCP</summary><p>发布项目用 <code>node dist/agent.mjs publish 文件名.json</code>。MCP 客户端通过标准输入输出启动 <code>node dist/agent.mjs mcp</code>，调用 <code>flow_publish</code>。</p></details>
  </fieldset>
  <fieldset id="jsonPanel">

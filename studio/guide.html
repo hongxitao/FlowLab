@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlowLab · AI 建模指南</title><style>
+*{box-sizing:border-box}body{margin:0;color:#183439;font:16px/1.75 system-ui,sans-serif;background:#f9fbfb}header{background:white;border-bottom:1px solid #dae6e6}nav,main{width:min(92%,820px);margin:auto}nav,.row,.logo{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:68px}.logo{font-weight:750;font-size:21px;color:#12333a;text-decoration:none;gap:9px}svg{width:32px}a{color:#006c60;text-underline-offset:4px}main{padding:32px 0 48px}h1{font-size:clamp(1.7rem,5vw,2.4rem);letter-spacing:-.03em;margin:0}h2{font-size:1.23rem;margin:28px 0 6px}p{margin:8px 0 14px;overflow-wrap:anywhere}section{border-left:4px solid #079884;background:#e9f5f2;padding:16px 20px;margin:22px 0}section p{margin-bottom:0}button,.go{border:none;border-radius:7px;padding:9px 14px;background:#007869;color:white;font:600 .93rem/1.5 system-ui;cursor:pointer;text-decoration:none}button:hover,.go:hover{background:#00594c}pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;background:#123138;color:#dafff5;padding:18px;border-radius:10px;font:15px/1.7 monospace;tab-size:2}footer{border-top:1px solid #cddedd;margin-top:30px;padding-top:18px;display:flex;gap:18px;flex-wrap:wrap}small{font-size:14px;color:#39565b}.row{flex-wrap:wrap}
+</style></head><body><header><nav><a class="logo" href="/"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#079884"/><path d="M6 15Q10 10 18 14T30 12M6 20Q10 15 18 19T30 17M6 25Q10 20 18 24T30 22" stroke="white" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>FlowLab</a><a class="go" href="/">打开工作台</a></nav></header><main>
+<h1>用 AI 搭建你的鱼缸</h1>
+<p>把下面这句话和缸体尺寸、照片一起发给能读网页的 AI。拿到结果后，在工作台点「模板与外部 Agent」里的「项目 JSON」，粘贴并点「应用 JSON」。拿到文件可直接点「导入」。</p>
+<section><div class="row"><strong>发给豆包、DeepSeek 或其他 AI</strong><button data-id="prompt">复制提问</button></div><p id="prompt">请读取 本页链接 的 FlowLab 建模规则，按我的鱼缸建模。缺什么先问我，最后给我可导入的完整 JSON。如果打不开链接，请直接告诉我。</p></section>
+<p>若 AI 打不开网页，复制<a href="/llms.txt">纯文本说明和样例</a>给它。若导入报错，点「复制给 AI 修复」，把诊断发回原对话。工作台不会自动把项目发给 AI。</p>
+<!--guide-->
+<p>流场用于比较调整趋势。水位试算不能保证实缸不会溢水或停电后自动恢复。</p>
+<footer><a href="/project.schema.json">完整 JSON Schema</a><a href="/llms.txt">纯文本规则</a><a href="/license.txt">非商业许可</a><a href="/notice.txt">版权声明</a></footer>
+</main><script>
+if (/^https?:$/.test(location.protocol)) {
+ const el=document.getElementById('prompt');
+ el.textContent=el.textContent.replace('本页链接',location.origin+'/ai/');
+}
+for(const b of document.querySelectorAll('button[data-id]'))b.onclick=async()=>{
+ const el=document.getElementById(b.dataset.id),label=b.innerText;
+ try{await navigator.clipboard.writeText(el.textContent);b.innerText='已复制'}
+ catch{let r=document.createRange();r.selectNodeContents(el);let s=getSelection();s.removeAllRanges();s.addRange(r);b.innerText='已选中，请手动复制'}
+ b.disabled=true;setTimeout(()=>{b.innerText=label;b.disabled=false},2000)
+}
+</script></body></html>

@@ -1,0 +1,16 @@
+{
+  "name":"80 缸 · 双回水与右侧底缝吸水仓",
+  "domain":{"shape":"box","size":[80,40,40],"level":35},
+  "settings":{"resolution":80,"motion":"none"},
+  "objects":[
+    {"id":"jet1","name":"左后回水","type":"inlet","position":[3,30,6],"diameter":3,"flow":1200,"rotation":[0,0,0]},
+    {"id":"jet2","name":"左前回水","type":"inlet","position":[3,6,34],"diameter":3,"flow":1200,"rotation":[0,0,0]},
+    {"id":"wall","name":"吸水仓上隔板","type":"box","role":"solid","position":[73,21.5,20],"size":[2,37,40]},
+    {"id":"back","name":"缝后挡板","type":"box","role":"solid","position":[73,1.5,6],"size":[2,3,12]},
+    {"id":"front","name":"缝前挡板","type":"box","role":"solid","position":[73,1.5,33.5],"size":[2,3,13]},
+    {"id":"intake","name":"仓内吸水口","type":"outlet","position":[77,9,20],"diameter":3,"flow":2400,"rotation":[0,0,0]}
+  ],
+  "measurements":[
+    {"id":"slot","name":"底缝净流量","type":"flowSection","center":[73,17.5,20],"normal":[1,0,0],"width":40,"height":35}
+  ]
+}

@@ -53,6 +53,22 @@ assert.equal(inspectProject('{"broken": }').report.issues[0].code,'json.syntax')
 assert.equal(inspectProject({ui:{profile:{z:[0,1,10]}}},catalog.tank).report.status,'review')
 const work=mkdtempSync(join(tmpdir(),'flow-kit-'))
 const files=unzipSync(readFileSync('dist/FlowLab-Agent-Kit.zip'))
+const site=unzipSync(readFileSync('dist/FlowLab-Portable.zip'))
+assert.deepEqual(Object.keys(site).sort(),['ai/index.html','example.json','index.html','license.txt','llms.txt','notice.txt','project.schema.json','robots.txt','slot-intake.json'])
+const decode=bytes=>Buffer.from(bytes).toString('utf8')
+assert.doesNotMatch(decode(site['index.html']),/agent-scene\.json/)
+assert.deepEqual(JSON.parse(decode(site['project.schema.json'])),projectSchema)
+for(const guide of [site['ai/index.html'],site['llms.txt'],files['README.md']]){
+ for(const term of ['连续开口','flowSection','slot-intake.json','drag'])assert.ok(decode(guide).includes(term),term)
+}
+for(const name of ['example.json','slot-intake.json']){
+ const sample=decode(site[name]).trim()
+ assert.ok(check(JSON.parse(sample)),name)
+ assert.equal(inspectProject(JSON.parse(sample)).report.status,'ok',name)
+ for(const path of ['ai/index.html','llms.txt'])assert.ok(decode(site[path]).includes(sample),path)
+}
+assert.deepEqual(JSON.parse(decode(site['slot-intake.json'])),JSON.parse(decode(files['slot-intake.json'])))
+writeFileSync(join(work,'slot-intake.json'),files['slot-intake.json'])
 for(const name of ['agent.mjs','project.schema.json','example.json','LICENSE','NOTICE','README.md'])writeFileSync(join(work,name),files[name])
 assert.equal(files['current.json'],undefined)
 writeFileSync(join(work,'draft.json'),input)
@@ -62,6 +78,9 @@ function cli(code,...args){
  return r.stdout?JSON.parse(r.stdout):null
 }
 assert.deepEqual(cli(0,'schema','--json'),projectSchema)
+const slot=cli(0,'validate','slot-intake.json')
+assert.equal(slot.sections[0].areaCm2,45)
+assert.deepEqual(slot.ports.map(p=>[p.type,p.flow]),[['inlet',1200],['inlet',1200],['outlet',2400]])
 assert.equal(cli(2,'diagnose','draft.json').status,'review')
 assert.equal(cli(0,'repair','draft.json','checked.json').rechecked,'ok')
 cli(1,'repair','draft.json','draft.json')

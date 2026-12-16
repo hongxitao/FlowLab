@@ -15,6 +15,7 @@ __pycache__/
 *.pyc
 *.zip
 !/dist/FlowLab-Agent-Kit.zip
+!/dist/FlowLab-Portable.zip
 
 # Live agent state and per-run exports
 /dist/agent-scene.json*

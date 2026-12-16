@@ -1,0 +1,11 @@
+{
+  "name":"60 缸 · 右后回水",
+  "domain":{"shape":"box","size":[60,35,30],"level":32},
+  "settings":{"resolution":48,"motion":"none"},
+  "objects":[
+    {"id":"jet","type":"inlet","name":"回水口","position":[55,27,5],"diameter":3,"flow":450,"rotation":[0,180,-5]},
+    {"id":"intake","type":"outlet","name":"过滤吸口","position":[6,9,5],"diameter":3,"flow":450},
+    {"id":"stone","type":"rock","position":[40,5,13],"size":[14,10,9]},
+    {"id":"check","type":"probe","position":[40,5,4]}
+  ]
+}

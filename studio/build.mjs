@@ -1,3 +1,4 @@
+import {publicZip} from './public.mjs'
 import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import standalone from 'ajv/dist/standalone/index.js'
@@ -25,10 +26,18 @@ const agent=fs.readFileSync('dist/agent.mjs')
 const license=fs.readFileSync('LICENSE','utf8'),copyright=fs.readFileSync('NOTICE','utf8')
 fs.writeFileSync('dist/FlowLab-Agent-Kit.zip',kit(agent,license,copyright))
 if(fs.existsSync('studio/app.js')){
- const main=await bundle('app','browser',{FLOWLAB_LICENSE:JSON.stringify(projectNotice),
+ const common={FLOWLAB_LICENSE:JSON.stringify(projectNotice),
    KIT_AGENT:JSON.stringify(gzipSync(agent).toString('base64')),KIT_LICENSE:JSON.stringify(license),KIT_NOTICE:JSON.stringify(copyright),
-   WORKER:JSON.stringify(await bundle('worker'))})
- fs.writeFileSync('dist/index.html',read('index.html').replace('/*css*/',()=>read('style.css')).replace('/*script*/',()=>main.replaceAll('</script','<\\/script'))+'\n<!--'+notice+'-->')
+   WORKER:JSON.stringify(await bundle('worker'))}
+ async function render(hosted){
+   const main=await bundle('app','browser',{...common,PUBLIC_BUILD:String(hosted)})
+   let html=read('index.html')
+   if(hosted)html=html.replace('<style>', '<link rel="alternate" type="text/plain" href="/llms.txt"><style>')
+     .replace('<body>', '<body><noscript>工作台需要 JavaScript。<a href="/ai/">阅读静态 AI 建模指南和示例</a></noscript>')
+   return html.replace('/*css*/',()=>read('style.css')).replace('/*script*/',()=>main.replaceAll('</script','<\\/script'))+'\n<!--'+notice+'-->'
+ }
+ fs.writeFileSync('dist/index.html',await render(false))
+ fs.writeFileSync('dist/FlowLab-Portable.zip',publicZip(await render(true),fs.readFileSync('dist/project.schema.json','utf8'),license,copyright))
  fs.copyFileSync('dist/index.html','dist/rear.html')
  for(const [source,name] of [['mytank','mytank'],['two-inlets','example']]){
    execFileSync(process.execPath,['dist/agent.mjs','page','studio/examples/'+source+'.json','dist/'+name+'.html'])

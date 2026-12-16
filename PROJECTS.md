@@ -26,6 +26,12 @@
 |studio/projects/waves.json|用关键帧给出水平加速度，并用控件调幅|
 |projects/five.json|独立五仓文件，任意 ID，网页无专属代码|
 
+### 连续开口与自定义设备
+
+[长条吸水口示例](studio/examples/slot-intake.json) 用三块实体在右侧隔板上留出一条连续底缝。主缸水从缝流进集水仓，仓内单个 outlet 吸走 2400 L/h，左侧两个 inlet 各回水 1200 L/h。隔板占 X=72–74 cm，缝占 Y=0–3、Z=12–27 cm，缸内集水仓净深 6 cm。缝高与仓深是示例假设。实物若为开槽吸管，应按实际管腔留缝。
+
+在 X=73 cm 用法向 +X 的 flowSection 覆盖整块隔板，便于发现意外旁路。实体裁剪后应剩 45 cm²。固定流量下按 Q/A 估算的断面平均法向速度约 14.8 cm/s，局部速度需查看流场。可执行 `node dist/agent.mjs run studio/examples/slot-intake.json - 5` 检查 `sections`。改变网格后重新核对开口尺寸和净流量。
+
 ### 过滤与颗粒
 
 自定义水仓可用 `rect: [X, Z, 长, 宽]` 与 `base` 确定 3D 位置和底标高，水深来自水路求解结果。留空则用等面积示意仓。可选顶层 `water` 定义水路，`settings.surface` 独立设置三维水面。控件可用 `scope: "link"` 绑定自定义连接的 flow、crest、area、limitArea、cutoff 等字段。设置 `water.coupled: true` 使分仓水深和支路流量驱动三维求解，另加 `water.particles: true` 追踪动态颗粒。自定义水口用 `intake`、`returnId` 和 `reverseId` 绑定，支持绑定管长、摩阻与局部损失系数。详见[水位与管路](WATER.md)。

@@ -1,8 +1,8 @@
 # FlowLab · 三维水体仿真工作台
 
-[![观看 36 秒 FlowLab 预告，草缸循环、背滤水路和双支路分流](media/FlowLab-preview.gif)](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-trailer.mp4)
+[![观看 36 秒 FlowLab 预告，草缸循环、背滤水路和双支路分流](media/FlowLab-preview.gif)](media/FlowLab-trailer.mp4)
 
-**[看 36 秒预告](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-trailer.mp4)**　·　**[单文件试玩](dist/index.html)**　·　[下载完整项目](https://github.com/hongxitao/FlowLab/archive/refs/heads/main.zip)　·　[看 2 分钟教程](#视频教程--从建缸到测量)
+**[看 36 秒预告](media/FlowLab-trailer.mp4)**　·　**[单文件试玩](dist/index.html)**　·　完整项目下载 **Code → Download ZIP**　·　[看 2 分钟教程](#视频教程--从建缸到测量)
 
 **雨淋管调平，缸底的水就流得更快吗？** 用 FlowLab 在浏览器里搭一口缸，转动出水口，看看水流怎么绕过石头、穿过草丛。程序自动划分网格，也能用 JSON 自定义设备、运动和测量位置。
 
@@ -28,9 +28,9 @@
 
 保持回水量 600 L/h，把三仓背滤缸的底缝从 4 cm 缩到 2 cm，水流会快多少？跟着视频建缸、运行两次仿真，再比较同一断面的平均流速。
 
-[![观看 FlowLab 项目介绍和使用教程，时长 2 分 16 秒](media/FlowLab-guide.jpg)](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-guide.mp4)
+[![观看 FlowLab 项目介绍和使用教程，时长 2 分 16 秒](media/FlowLab-guide.jpg)](media/FlowLab-guide.mp4)
 
-**[播放或下载 MP4](https://github.com/hongxitao/FlowLab/raw/refs/heads/main/media/FlowLab-guide.mp4)** · [仓库内的视频文件](media/FlowLab-guide.mp4) · [中文字幕 SRT](media/FlowLab-guide.zh-CN.srt)
+**[播放或下载 MP4](media/FlowLab-guide.mp4)** · [中文字幕 SRT](media/FlowLab-guide.zh-CN.srt)
 
 | 时间 | 跟着操作 |
 | --- | --- |
@@ -201,6 +201,6 @@ python study/run.py
 
 FlowLab 的原创部分采用 [PolyForm Noncommercial 1.0.0](LICENSE)。你可以用它研究自家鱼缸、制作 DIY 设备、修改求解器，或在水族社区免费分享改版。分发全部或部分软件时，请一并提供许可证全文或[官方链接](https://polyformproject.org/licenses/noncommercial/1.0.0)，并保留 [NOTICE](NOTICE) 中以 `Required Notice:` 开头的声明。
 
-个人和公司若想销售软件、开设收费仿真服务或将它集成到商业产品中，请先联系作者。可在仓库 Issues 中简述用途，请勿公开联系方式等敏感信息。
+个人和公司若想销售软件、开设收费仿真服务或将它集成到商业产品中，请先联系作者 fishoil。可在仓库 Issues 中简述用途，请勿公开联系方式等敏感信息。
 
 上面是便于阅读的中文摘要。具体范围以英文许可正文为准，其中对教育机构、公共研究机构等另有规定。Three.js、Lucide、AssemblyScript、Ajv、fflate 等第三方组件沿用各自的许可证。离线网页保留了相应声明。

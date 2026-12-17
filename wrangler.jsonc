@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "flowlab",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "build": { "command": "npm run build:worker" },
+  "assets": {
+    "directory": "./dist/worker",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

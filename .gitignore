@@ -25,3 +25,7 @@ __pycache__/
 /rear/initial.json
 /study/[0-9]*_[0-9]*.csv
 /studio/examples/outputs/*.csv
+
+# Cloudflare Workers static deployment
+/.wrangler/
+/dist/worker/

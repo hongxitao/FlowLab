@@ -194,7 +194,27 @@ FlowLab.report().dye
 
 ## 开发
 
-使用 Node 22+，在项目目录运行 `npm ci` 和 `npm run build`。分发目录自带所有预构建网页。编译之后运行 `npm test` 测试体素、流量、导入、CLI 和 MCP。浏览器回归测试另需 Playwright 和 Chromium，启动本地 3000 端口服务后设置 CHROME 路径并运行 `npm run browser`。studio/blender.py 用于从先前提供的单针筒模型更新参考装配，分发包已有处理好的 machine.json。
+建议使用 Node 24，在项目目录运行 `npm ci` 和 `npm run build`。分发目录自带所有预构建网页。编译之后运行 `npm test` 测试体素、流量、导入、CLI 和 MCP。浏览器回归测试另需 Playwright 和 Chromium，启动本地 3000 端口服务后设置 CHROME 路径并运行 `npm run browser`。studio/blender.py 用于从先前提供的单针筒模型更新参考装配，分发包已有处理好的 machine.json。
+
+## Cloudflare 自动部署
+
+使用 [Workers Builds 的 Git 集成](https://developers.cloudflare.com/workers/ci-cd/builds/#connect-an-existing-worker) 发布静态站点。首次在 **Workers & Pages → flowlab → Settings → Builds → Connect** 连接 GitHub，只授权此仓库。复用原 Worker 即可沿用原网址。自行部署到其他 Worker 时，把 `wrangler.jsonc` 中的 `name` 改为自己的 Worker 名称。
+
+| 设置 | 值 |
+| --- | --- |
+| Production branch | `main`，开启自动部署 |
+| Preview builds | 建议关闭 |
+| Root directory | 仓库根目录，保留默认值 |
+| Build command | 留空，Wrangler 会执行构建和测试 |
+| Deploy command | `npx wrangler deploy` |
+
+保存后从最新的 `main` 提交运行首次构建。后续推送会自动触发。无需把 Cloudflare 令牌写到 GitHub。构建日志在 Worker 的 **Builds** 中查看。
+
+Wrangler 调用 `npm run build:worker`，从源码重建网页和求解器，运行 `npm test`，再将验证过的公开包和版本标识写到 `dist/worker/`。任一步失败会阻止本次发布。整个 `dist/` 还包含本地工具和场景，只发布 `dist/worker/`。
+
+- **本地预演**　在仓库根目录执行 `npm ci` 和 `npm run deploy:check`，不需要 Cloudflare 登录，也不会上传。
+- **核对版本**　访问站点的 `/version.json`，比较 `commit` 与 GitHub 最新的生产提交。缺少构建提交信息时显示 `local`。确认首页、`/ai/` 和 `/llms.txt` 都可访问。
+- **回退**　需要紧急恢复时，在 Worker 的 **Deployments** 中选择上个正常版本回滚。同步在 Git 中撤销问题改动，避免下次推送重新发布。
 
 ## 照片重建草缸
 

@@ -1,3 +1,4 @@
+import {aperture,slopes,matchesMesh} from './nozzle.js'
 import {dyeVolume} from './dyeView.js'
 import {cutCells,drawPlane} from './planes.js'
 import {waves} from './water.js'
@@ -112,6 +113,33 @@ function rearPort(root,o,s){
    cylinder(root,along(-2),along(0),o.diameter*.52,grey)
    cylinder(root,along(-.65),along(-.28),o.diameter*.54,0x00b6a4)
    cylinder(root,along(0),along(.04),o.diameter*.45,0x061721)
+ }
+}
+// Aperture and local launch directions only. This glyph is not a solid obstacle.
+function nozzleGlyph(root,o){
+ const [w,h]=aperture(o),n=o.nozzle,duck=n.kind==='duckbill'
+ const body=0x284454,rim=0x05b9b5,inner=0x061721
+ const l=Math.max(w,h)*.56
+ if(matchesMesh(o)){
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(o.nozzleMesh.vertices,3))
+   g.computeVertexNormals()
+   mesh(root,g,standard(body,{side:T.DoubleSide}))
+ }else if(duck){
+   const t=Math.min(h*.2,w*.12)
+   mesh(root,new T.BoxGeometry(l,h+2*t,w+2*t),standard(body),[-l/2,0,0])
+   mesh(root,new T.BoxGeometry(t,h+2*t,w+2*t),standard(rim),[-t/2,0,0])
+   mesh(root,new T.BoxGeometry(.01,h,w),flat(inner))
+ }else{
+   cylinder(root,[-l,0,0],[0,0,0],w*.57,body)
+   cylinder(root,[-.08*w,0,0],[0,0,0],w*.58,rim)
+   cylinder(root,[0,0,0],[.01,0,0],w*.5,inner)
+ }
+ const samples=duck?[[0,-.86],[0,0],[0,.86]]:[[0,.8],[0,-.8],[.8,0],[-.8,0],[0,0]]
+ for(const [y,z] of samples){
+   const [dy,dz]=slopes(n,y,z)
+   const arrow=new T.ArrowHelper(V(1,dy,dz).normalize(),V(.015,h*y/2,w*z/2),l,rim,l*.26,l*.17)
+   arrow.name='direction';root.add(arrow)
  }
 }
 function port(root,o,s){
@@ -257,7 +285,9 @@ function traceLines(scene,meta,data,cap,group,mode,particles,dt){
  if(mode==='lines'){
    for(let i=0;i<154;i++){
      let port=ports.length&&i<(scene.ui.portSeeds??60)?ports[i%ports.length]:null
-     const seed=port?port.position.map(x=>x+(rand()-.5)*Math.max(h*2,port.diameter)*1.25):randomPoint()
+     const seed=port?.nozzle?.kind==='duckbill'
+       ?V(h*.5,(rand()-.5)*port.nozzle.height,(rand()-.5)*port.nozzle.width).applyEuler(rotation(port)).add(vec(port.position)).toArray()
+       :port?port.position.map(x=>x+(rand()-.5)*Math.max(h*2,port.diameter)*1.25):randomPoint()
      if(scene.ui.streamlineSeed&&i>=12&&i<52){
        const lip=scene.objects.find(o=>o.id===scene.ui.streamlineSeed)
        if(lip){seed[0]=lip.position[0]+(rand()-.5)*lip.size[0]*.94;seed[1]=level-rand()*(level-lip.position[1]-lip.size[1]/2);seed[2]=lip.position[2]}
@@ -396,7 +426,8 @@ export class View{
    for(let o of s.objects){
      const group=new T.Group()
      group.name=o.id;this.root.add(group);this.map.set(o.id,group);group.position.set(...o.position)
-     if(isPort(o)){
+     if(o.nozzle)nozzleGlyph(group,o)
+     else if(isPort(o)){
        port(group,o,s)
        group.traverse(obj=>{if(obj.geometry)obj.geometry=obj.geometry.clone()})
        // Ports are built in world orientation. Cancel the object rotation in their children.

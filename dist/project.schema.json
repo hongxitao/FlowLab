@@ -700,6 +700,101 @@
           "minimum": 0,
           "maximum": 100
         },
+        "nozzleMesh": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1000
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1000
+            },
+            "vertices": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 9,
+              "maxItems": 2700000
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "vertices"
+          ]
+        },
+        "nozzle": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "duckbill"
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "maximum": 1000
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "maximum": 1000
+                },
+                "spread": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 140
+                }
+              },
+              "required": [
+                "kind",
+                "width",
+                "height",
+                "spread"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "diffuser"
+                },
+                "spread": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 140
+                }
+              },
+              "required": [
+                "kind",
+                "spread"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "swirl"
+                },
+                "angle": {
+                  "type": "number",
+                  "minimum": -70,
+                  "maximum": 70
+                }
+              },
+              "required": [
+                "kind",
+                "angle"
+              ]
+            }
+          ]
+        },
         "spray": {
           "type": "object",
           "properties": {
@@ -782,6 +877,28 @@
             "required": [
               "points"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "nozzle"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "inlet",
+                  "pump"
+                ]
+              }
+            },
+            "not": {
+              "required": [
+                "spray"
+              ]
+            }
           }
         },
         {
@@ -1133,7 +1250,7 @@
               },
               "field": {
                 "type": "string",
-                "pattern": "^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
+                "pattern": "^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|nozzle\\.(width|height|spread|angle)|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$"
               },
               "scale": {
                 "type": "number",

@@ -1,0 +1,51 @@
+{
+  "name": "扁平射流 · 局部测试水槽",
+  "version": 1,
+  "domain": {
+    "shape": "box",
+    "size": [
+      16,
+      9,
+      8
+    ],
+    "level": 8
+  },
+  "settings": {
+    "resolution": 88
+  },
+  "objects": [
+    {
+      "type": "inlet",
+      "id": "feed",
+      "position": [
+        4,
+        4,
+        4
+      ],
+      "flow": 120,
+      "diameter": 1.10438,
+      "name": "万向鸭嘴 · 进水口",
+      "nozzle": {
+        "kind": "duckbill",
+        "width": 2.3936,
+        "height": 0.4002,
+        "spread": 25
+      }
+    },
+    {
+      "type": "outlet",
+      "id": "drain",
+      "position": [
+        15,
+        4,
+        4
+      ],
+      "flow": 120,
+      "diameter": 1.6,
+      "name": "过滤吸口"
+    }
+  ],
+  "ui": {
+    "portSeeds": 90
+  }
+}

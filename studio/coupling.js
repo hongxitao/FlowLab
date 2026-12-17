@@ -1,6 +1,7 @@
 // The hydraulic graph supplies branch discharges. Their signed sums are the
 // free-surface fluxes for the 3D projection, one per chamber, in cm³/s.
 import {levels,waterAt,portRates,mediaSlope as resistanceSlope} from './water.js'
+import {drive} from './nozzle.js'
 import {center} from './grid.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 export function coupling(s,grid){
@@ -108,18 +109,12 @@ export function coupling(s,grid){
    for(const port of actual)port.flow=rates.get(port.id)??objects.get(port.id).flow
    grid.ports=[]
    for(const p of basePorts){
-     const {o,active,dir,wid,r,depth,sum}=p
+     const {o,active}=p
      const Q=(rates.get(o.id)??1)*o.flow
      if(!Q||!active.length)continue
-     const out=o.type==='outlet',speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(wid,r)):wid))
-     max=Math.max(max,Math.abs(speed))
+     const out=o.type==='outlet'
+     max=Math.max(max,drive(p,Q,jets,source))
      grid.ports.push(Q<0?{...p,o:{...o,type:out?'inlet':'outlet'}}:p)
-     for(const [i,wt] of active){
-       if(o.type!=='pump')source(i,(out?-1:1)*Q/3.6*wt/sum)
-       const rate=wt*Math.abs(speed)/depth*(o.skimmer!=null?0:out?1.2:3)
-       jets[4*i]+=rate
-       for(let k=0;k<3;k++)jets[4*i+1+k]+=rate*dir[k]*speed
-     }
    }
    // Neumann compatibility is local to each disconnected 3D water body.
    let correction=0

@@ -1,3 +1,4 @@
+import {checkNozzle} from './nozzle.js'
 import {network,surfaces,modules,remote,coupled} from './water.js'
 import {medium,validateFilter} from './filtration.js'
 import {migrate} from './migrate.js'
@@ -90,6 +91,7 @@ export function normalize(src){
    check(Object.hasOwn(modes,o.role),'未知几何用途')
    if(o.type==='pipe')number(o.inner,.01,.99,'管径比')
    if(isPort(o)){number(o.diameter,.0001,1e4,'直径');number(o.flow,0,1e8,'流量')}
+   if(o.nozzle!==undefined)checkNozzle(o)
    if(o.spray){
      check(o.type==='inlet','雨淋管必须是进水口')
      if(o.spray.bodyRadius!=null)number(o.spray.bodyRadius,.01,1000,'管体半径')
@@ -102,9 +104,15 @@ export function normalize(src){
    if(o.opacity!=null)number(o.opacity,0,1,'不透明度')
    if(o.color)check(/^#[0-9a-f]{6}$/i.test(o.color),'颜色格式 #rrggbb')
    if(o.type==='polygon')check(Array.isArray(o.points)&&o.points.length>=3&&o.points.length<1000&&o.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)),'多边形至少需要 3 个二维点')
-   if(o.type==='mesh'){
-     check(Array.isArray(o.vertices)&&o.vertices.length>=9&&o.vertices.length%9===0&&o.vertices.every(v=>Number.isFinite(v)&&Math.abs(v)<1e7),'网格需要三角形坐标')
-     verts+=o.vertices.length;check(verts<=2700000,'请将总面数简化到 30 万以内')
+   if(o.nozzleMesh!==undefined){
+     check(isPort(o)&&o.nozzleMesh,'喷口外观需要水口对象')
+     number(o.nozzleMesh.width,.01,1000,'模型开口净宽')
+     number(o.nozzleMesh.height,.01,1000,'模型开口净高')
+   }
+   if(o.type==='mesh'||o.nozzleMesh){
+     const vertices=o.type==='mesh'?o.vertices:o.nozzleMesh.vertices
+     check(Array.isArray(vertices)&&vertices.length>=9&&vertices.length%9===0&&vertices.every(v=>Number.isFinite(v)&&Math.abs(v)<1e7),'网格需要三角形坐标')
+     verts+=vertices.length;check(verts<=2700000,'请将总面数简化到 30 万以内')
    }
    return o
  })
@@ -142,7 +150,9 @@ export function compose(scene,request){
    else if(a.op==='clear')s.objects=[]
    else if(a.op==='set'){check(i>=0,'找不到对象 '+a.id);const o=s.objects[i]
      if(o.type==='media'&&a.patch?.material&&o.material!==a.patch.material)Object.assign(o,medium(a.patch.material))
-     Object.assign(o,a.patch)}
+     Object.assign(o,a.patch)
+     if(a.patch?.nozzle===null)delete o.nozzle
+   }
    else if(a.op==='delete'){check(i>=0,'找不到对象 '+a.id);s.objects.splice(i,1)}
    else if(a.op==='array'){
      check(i>=0,'找不到阵列对象');let o=s.objects[i];number(a.count,2,100,'数量');triple(a.step,'阵列步长')
@@ -199,11 +209,14 @@ export function fitDomain(s,newD){
    o.position=o.position.map((v,i)=>v*scale[i])
    o.size=o.size.map((v,i)=>v*scale[i])
    if(isPort(o)&&!s.ui?.scaleLayout)o.diameter*=Math.min(...scale)
+   if(o.nozzle?.kind==='duckbill'&&!s.ui?.scaleLayout){
+     o.nozzle.width*=Math.min(...scale);o.nozzle.height*=Math.min(...scale)
+   }
    if(o.spray)o.spray.length*=scale[0]
  }
  s.domain=newD
 }
-export const apiDoc={version:1,...definitions,water:'Optional {preset:loop|hob|tray|rearbox|sidebox|ports|rear|sump|siphon|backpack|custom,seconds,stopAt,restartAt,coupled:true,particles:false}. Run outage for pump restart and overflow by phase, levels for storage, or simulate for dynamic 3D boundaries. For custom links bind intake, returnId and reverseId. Use fixed surface with coupled, wave separately.',units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
+export const apiDoc={version:1,...definitions,water:'Optional {preset:loop|hob|tray|rearbox|sidebox|ports|rear|sump|siphon|backpack|custom,seconds,stopAt,restartAt,coupled:true,particles:false}. Run outage for pump restart and overflow by phase, levels for storage, or simulate for dynamic 3D boundaries. For custom links bind intake, returnId and reverseId. Use fixed surface with coupled, wave separately.',units:'cm, L/h, degrees, seconds. X right, Y up, Z front. Positions are centers from back-left floor. +X port normal, YXZ Euler rotation [x,y,z]. Outlet points downstream into drain.',filtration:'media = porous box, resistance /s, clogging %, capturePct per cm, local axis for series head. tracking = frozen field transport. hydraulics.curve = [L/h,cm] pairs',ports:{nozzle:'inlet / pump only. Optional {kind:duckbill,width:2.394,height:0.4,spread:25} cm, full angle in degrees across local Z, local Y height. Or {kind:diffuser,spread:36} / {kind:swirl,angle:30} signed edge angle, diameter is exit diameter. Separate from spray. Prescribed profiles only.',spray:'inlet only {holes:2..60,length:cm between end holes,bodyRadius:cm}, diameter is per hole. [0,-90,22] faces front/up',skimmer:'outlet surface share 0..100 (%)',drag:'plant resistance 0..100 /s'},photoDesign:{preset:'mytank',params:'flow L/h, elevation degrees, skimmer %, holes, holeDiameter cm, span cm, drag per second'},rearDesign:{preset:'rear',params:'depth 15 cm, flow 600 L/h, level 36 cm, gap 4 cm, crest 32 cm, angle -12 deg'},templates:['blank',...Object.keys(catalog)],types,roles:modes,operations:['add object','set id patch','delete id','array id count step','clear'],domain:{shape:'box | cylinder | custom',size:'[length,height,width]',level:'water depth'},settings:{resolution:'16-90',motion:'none|x|z|orbit|rotary|timeline',angle:'deg',radius:'cm',frequency:'Hz',duration:'s',amplitude:'cm'}}
 
 // Split one filter head into flow-conserving subgrid ports. Keep these positions
 // identical in the renderer, the streamline seeds and the projection solver.

@@ -10,7 +10,7 @@ const vec=list(number,3),size=list(positive,3)
 const when=(type,...required)=>({if:{properties:{type:{const:type}},required:['type']},then:{required}})
 const target=obj({
  scope:{enum:['object','domain','settings','measurement','link']},id,
- field:{type:'string',pattern:'^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
+ field:{type:'string',pattern:'^(area|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|nozzle\\.(width|height|spread|angle)|spray\\.(holes|length|bodyRadius)|(center|position|rotation|size)\\.[012]|keyframes\\.[0-9]+\\.(time|ax|az|omega|alpha))$'},
  scale:{type:'number',not:{const:0}},offset:number
 },['field'])
 const enabled={name:text,disabled:bool,hidden:bool,id}
@@ -20,10 +20,17 @@ const geometry=obj({...enabled,
  networkOnly:bool,material:{enum:['floss','sponge','rings','custom']},axis:{enum:['x','y','z']},resistance:range(0,500),clogging:range(0,100),capturePct:range(0,100),
  flow:range(0,1e8),diameter:range(.0001,1e4),inner:range(.01,.99),
  color:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},opacity:range(0,1),drag:range(0,100),skimmer:range(0,100),
+ nozzleMesh:obj({width:range(.01,1000),height:range(.01,1000),vertices:list(number,9,2700000)},['width','height','vertices']),
+ nozzle:{oneOf:[
+   obj({kind:{const:'duckbill'},width:range(.01,1000),height:range(.01,1000),spread:range(0,140)},['kind','width','height','spread']),
+   obj({kind:{const:'diffuser'},spread:range(0,140)},['kind','spread']),
+   obj({kind:{const:'swirl'},angle:range(-70,70)},['kind','angle'])
+ ]},
  spray:obj({holes:range(2,60,'integer'),length:range(.1,10000),bodyRadius:range(.01,1000)},['holes','length']),
  points:list(list(number,2),3,999),vertices:list(number,9,2700000)
 },['type'])
 geometry.allOf=[when('mesh','vertices'),when('polygon','points'),
+ {if:{required:['nozzle']},then:{properties:{type:{enum:['inlet','pump']}},not:{required:['spray']}}},
  {if:{required:['spray']},then:{properties:{type:{const:'inlet'}}}},
  {if:{required:['skimmer']},then:{properties:{type:{const:'outlet'}}}}]
 const measure=obj({...enabled,type:{enum:['flowSection','speedRegion']},center:vec,

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "三维水体流场快速模拟",
   "scripts": {
-    "test": "node studio/verify.mjs && node studio/verify-diagnostics.mjs && node studio/verify-filter.mjs && node studio/verify-water.mjs && node studio/verify-planes.mjs && node studio/verify-coupling.mjs && node studio/verify-outage.mjs && node studio/verify-dye.mjs",
+    "test": "node studio/verify.mjs && node studio/verify-diagnostics.mjs && node studio/verify-filter.mjs && node studio/verify-water.mjs && node studio/verify-planes.mjs && node studio/verify-coupling.mjs && node studio/verify-outage.mjs && node studio/verify-dye.mjs && node studio/verify-nozzle.mjs",
     "build": "asc studio/fluid.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o studio/fluid.wasm && node studio/build.mjs",
     "build:worker": "npm run build && npm test && node studio/worker-assets.mjs",
     "deploy:check": "npm run build:worker && wrangler deploy --dry-run",

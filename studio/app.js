@@ -1,3 +1,4 @@
+import {dyePoint} from './dyeView.js'
 import {geometryGuide, plantGuide} from './guide.js'
 import {outage} from './outage.js'
 import {levelView} from './levelView.js'
@@ -13,7 +14,7 @@ import {kit} from './kit.js'
 import {gunzipSync} from 'fflate'
 import {modelingPanel,setupModeling,readPreset} from './modeling.js'
 import {elevation} from './section.js'
-import {createElement, ChevronDown, ChevronRight, Check,CloudCheck, Undo2, Redo2, Upload, Download, Save, CircleHelp, Plus, Eye, EyeOff, Box, Boxes, Droplets, Cylinder, Cone, Circle, Mountain, Sprout, ArrowDownToLine,ArrowUpFromLine, Fan, Focus, Spline, Pentagon, MousePointer2, Move3d, Rotate3d, Scaling, Grid2x2, Maximize, Scan, Play, Pause, RotateCcw, Wind, ChartScatter, Layers, X, SlidersHorizontal, Gauge, Trash2, Copy, Waves, FileJson, Image, FileSpreadsheet, FilePlus2, FolderOpen, Fish, TestTube, Waypoints, Settings2, Unplug, Ruler, PanelsTopLeft, Component, FileBox, Clipboard, ArrowRight, Pencil, RefreshCcw, CircleDot, MoveUpRight} from 'lucide'
+import {createElement, Pipette, ChevronDown, ChevronRight, Check,CloudCheck, Undo2, Redo2, Upload, Download, Save, CircleHelp, Plus, Eye, EyeOff, Box, Boxes, Droplets, Cylinder, Cone, Circle, Mountain, Sprout, ArrowDownToLine,ArrowUpFromLine, Fan, Focus, Spline, Pentagon, MousePointer2, Move3d, Rotate3d, Scaling, Grid2x2, Maximize, Scan, Play, Pause, RotateCcw, Wind, ChartScatter, Layers, X, SlidersHorizontal, Gauge, Trash2, Copy, Waves, FileJson, Image, FileSpreadsheet, FilePlus2, FolderOpen, Fish, TestTube, Waypoints, Settings2, Unplug, Ruler, PanelsTopLeft, Component, FileBox, Clipboard, ArrowRight, Pencil, RefreshCcw, CircleDot, MoveUpRight} from 'lucide'
 import {normalize,edit,types,modes,template,clone,defaults,isPort,meshType,fitDomain,apiDoc,direction} from './model.js'
 import {csv} from './sim.js'
 import {layout} from './layout.js'
@@ -46,6 +47,66 @@ function notice(msg){
 }
 const view=new View($('viewport'),select,(id,patch)=>modify({ops:[{op:'set',id,patch}]}))
 view.pick=select
+// Dye is transient solver state. Leaving the pipette keeps it moving.
+let dyeColor='green',priorDisplay=null
+show('dye',Pipette,'滴管')
+show('exitDye',X)
+function dyeStats(stats){
+ $('dye').classList.toggle('hasDye',!!stats)
+ $('clearDye').disabled=!stats
+ const parts=[]
+ for(const key of ['green','red']){
+   const a=stats?.[key]
+   if(a)parts.push((key==='green'?'绿':'红')+a.drops+' 滴 · 剩余 '+(100*a.remaining).toFixed(1)+'%')
+ }
+ $('dyeStats').textContent=parts.join('　')||'点水中投放，拖动旋转 · 回水按清水处理'
+}
+function dyeCommand(dye){
+ if(!worker||!report||errorMsg||waterTest||busy)throw Error('请在主工作台水流就绪后使用滴管')
+ worker.postMessage({dye})
+}
+function injectDye(position,color='green',radius){
+ if(!meta||!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite)||!meta.wet[cellAt(meta.g,position)])
+   throw Error('请点击水域，避开实体和空气，或调整投放深度')
+ if(!['red','green'].includes(color))throw Error('示踪颜色应为 green 或 red')
+ if(radius!==undefined&&(!Number.isFinite(radius)||radius<=0||radius>Math.max(meta.g.l,meta.g.level,meta.g.w)))throw Error('投放半径超出范围')
+ dyeCommand({position,color,radius})
+}
+function exitDye(restore=true){
+ if(!view.dropDye)return
+ view.dropDye=null
+ $('dyePanel').hidden=true;$('stage').classList.remove('dosing')
+ $('dye').setAttribute('aria-expanded','false')
+ if(restore&&priorDisplay&&display==='off')setDisplay(priorDisplay)
+ priorDisplay=null
+}
+$('dye').onclick=()=>{
+ if(view.dropDye)return exitDye()
+ if(!meta||!report||errorMsg||waterTest||busy)return toast('请等待水流计算就绪')
+ if(view.whole)view.toggleMachine()
+ if(sceneView==='profile')changeView('iso')
+ clearTrial();leavePick();changeMode('select')
+ priorDisplay=display
+ setDisplay('off')
+ $('stage').classList.add('dosing');$('dyePanel').hidden=false
+ $('dye').setAttribute('aria-expanded','true')
+ dyeStats(report.dye)
+ view.dropDye=ray=>{
+   if(!meta)return toast('正在计算水流')
+   const g=meta.g,position=dyePoint(ray,g,+$('dyeDepth').value)
+   try{
+     injectDye(position,dyeColor,Math.min(Math.max(g.l,g.level,g.w),+$('dyeSize').value*Math.max(...g.step)))
+     if(!run)toast('已在暂停状态投放，点播放观察扩散')
+   }catch(e){toast(e.message)}
+ }
+}
+$('exitDye').onclick=()=>exitDye()
+$('clearDye').onclick=()=>{try{dyeCommand({clear:true})}catch(e){toast(e.message)}}
+$('dyeDepth').oninput=()=>{$('dyePercent').textContent=$('dyeDepth').value+'%'}
+for(const btn of document.querySelectorAll('[data-dye]'))btn.onclick=()=>{
+ dyeColor=btn.dataset.dye
+ for(const b of document.querySelectorAll('[data-dye]'))b.setAttribute('aria-pressed',String(btn===b))
+}
 let locate=null,manual=null,beforePick='lines'
 const fmt=n=>n==null?'—':n>0&&n<.001?'<0.001':n.toFixed(3)
 function atPoint(position){
@@ -81,6 +142,7 @@ function leavePick(){
  $('axis').options[0].hidden=display!=='vectors'
 }
 function locateSpeed(k){
+ exitDye()
  if(view.whole)view.toggleMachine()
  if(sceneView==='profile')changeView('iso')
  if(locate==='manual'&&k!=='manual'){leavePick();setDisplay(beforePick)}
@@ -235,7 +297,7 @@ function changeView(mode){
  $('profile').hidden=mode!=='profile'
  for(const [id,key] of [['isoView','iso'],['topView','top'],['profileView','profile']])$(id).classList.toggle('active',mode===key)
  if(mode==='profile'){
-   leavePick()
+   exitDye();leavePick()
    if(report&&meta&&data)elevation($('profile'),scene,meta,data,report)
  }else{view.home(mode);if(meta&&data&&report){view.frame(meta,data,report,true);updateStats()}}
 }
@@ -274,6 +336,7 @@ function start(warm=false,until=0,blocked=''){
  if(waterTest)closeWater(false)
  clearTrial()
  worker?.terminate()
+ view.setDye(null,null);dyeStats(null);view.draw()
  if(doneCb){doneCb.reject(Error('计算被新任务替换'));doneCb=null}
  if($('flows'))$('flows').textContent='计算中…'
  if(sceneView==='profile')$('profile').width=1
@@ -302,6 +365,7 @@ function start(warm=false,until=0,blocked=''){
      job.resolve(replay.results)
      if(tab==='filter'){inspect();$('inspector').scrollTop=0;playTrace()}
    })
+   if(m.dyeError)return toast(m.dyeError)
    if(m.error)return fail(m.error)
    if(m.meta){received=m.meta;return}
    m.frameMeta=received
@@ -310,6 +374,7 @@ function start(warm=false,until=0,blocked=''){
      if(replay&&replay.results.fieldSeconds!==m.report.time)clearTrial()
      if(m.frame)own.postMessage({ack:m.frame})
      meta=m.frameMeta;report=m.report;if(replay)report.tracking=replay.results;data=m.data;refreshProbes();meterStats()
+     if(m.dye||view.dye){view.setDye(meta.g,m.dye);dyeStats(report.dye)}
      if(m.done){run=false;busy=false;controls();doneCb?.resolve(report);doneCb=null}
      if(!view.levelMode&&sceneView!=='profile')view.frame(meta,data,report,!run)
      updateStats()
@@ -363,6 +428,7 @@ function timed(seconds){
 function setScene(s,{home=false,sel=selection,push=true,warm=false,blocked}={}){
  const initial=!scene
  s=normalize(s)
+ exitDye(!home)
  if(waterTest)closeWater(false)
  detachLayer();autoFit=home||!scene?.water||scene.water.preset!==s.water?.preset
  waterSummary=''
@@ -383,6 +449,7 @@ function modify(req,sel=selection){
  try{setScene(edit(scene,req),{sel});return true}catch(e){toast(e.message);inspect();return false}
 }
 function select(id){
+ exitDye()
  if(waterTest)closeWater()
  const item=scene.objects.find(o=>o.id===id)
  if(!item||(view.mode==='scale'&&(isPort(item)||item.type==='probe')))view.mode='select'
@@ -427,6 +494,7 @@ function toolbar(){
  $('angle').onclick=()=>menu('angle',[[Box,'三维视图',()=>changeView('iso')],[PanelsTopLeft,'正视图',()=>changeView('front')],[Layers,'俯视图',()=>changeView('top')],[Component,'右视图',()=>changeView('side')],[Eye,'切换水口标签',()=>{view.noLabels=!view.noLabels;view.draw()}]])
 }
 function changeMode(m){
+ exitDye()
  if(waterTest)closeWater()
  if(sceneView==='profile')changeView('iso')
  let o=scene.objects.find(o=>o.id===selection)
@@ -664,6 +732,7 @@ function refreshPlane(){
 function setDisplay(k,config){
  if(!Object.hasOwn(displayModes,k))throw Error('显示模式无效')
  if(config!==undefined&&isPlane(k))checkPlane(config,k)
+ if(isPlane(k))exitDye(false)
  const was=display
  if(isPlane(k)&&view.whole)view.toggleMachine()
  if(!isPlane(k)&&locate==='manual'){leavePick();if(tab==='measure')inspect()}
@@ -841,8 +910,9 @@ async function sync(force=false){
    importProject(m.scene,true)
  }catch(e){if(force)$('err').textContent=e.message}
 }
-$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>矢量场和切片</h4><p>底部显示菜单中选择「矢量场」。全水深平均显示每个水柱的水平平均方向，橙色表示慢水占比高。切到 XZ 可按离底高度看单层。转动模型后点「按视角切」可建立自由切面，点「正对」沿法线观察。箭头表示面内方向，极弱流缩短。流速底色包括垂直于切面的分量。设为默认后，可随项目保存。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。勾选「同步求解三维流场」可同时看流向和水位，勾选「随流场追踪鱼便」会按每一步的流速移动颗粒。跳转先看水位，播放时从头补算。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。联算时以分仓水量、泵曲线和管损更新水位及水口流量，三维局部压力不反推水路。小幅自由面单独使用，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
+$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>染色示踪</h4><p>点底部滴管，选绿色或红色，点击水里投放。滑块沿视线从近到远选深度，俯视时从水面向下。拖动旋转，Esc 退出滴管。清除只洗去颜色，从静水重算会清空示踪。剩余百分比按各色累计投放量计算。回水使用清水，示踪剂离开计算域后不回流。仅供比较流向和混合趋势。</p><h4>矢量场和切片</h4><p>底部显示菜单中选择「矢量场」。全水深平均显示每个水柱的水平平均方向，橙色表示慢水占比高。切到 XZ 可按离底高度看单层。转动模型后点「按视角切」可建立自由切面，点「正对」沿法线观察。箭头表示面内方向，极弱流缩短。流速底色包括垂直于切面的分量。设为默认后，可随项目保存。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。勾选「同步求解三维流场」可同时看流向和水位，勾选「随流场追踪鱼便」会按每一步的流速移动颗粒。跳转先看水位，播放时从头补算。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。联算时以分仓水量、泵曲线和管损更新水位及水口流量，三维局部压力不反推水路。小幅自由面单独使用，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&view.dropDye&&!document.querySelector('dialog[open]')){exitDye();return}
  if(e.key==='Escape'&&waterTest&&!document.querySelector('dialog[open]')){closeWater();return}
  if(e.key==='Escape'){if(locate)locateSpeed(null);$('menu').hidden=true;$('stage').classList.remove('expanded')}
  if(document.querySelector('dialog[open]')||e.target.closest('input,select,textarea'))return
@@ -896,7 +966,7 @@ function openWater(initial){
  if(busy||trackingJob)return toast('请等待定时计算或颗粒追踪完成后再测试')
  if(sceneView==='profile')changeView('iso')
  if(view.whole)view.toggleMachine()
- stopTrace();leavePick()
+ exitDye();stopTrace();leavePick()
  const prior={rates:$('speed').innerHTML,speed:$('speed').value,enabled:view.gizmo.enabled,helper:view.gizmo.getHelper().visible,
    guides:view.guides.visible,flow:view.flow.visible,debris:view.debris?.visible,machine:view.machine.visible,
    position:view.cam.position.clone(),target:view.orbit.target.clone(),zoom:view.cam.zoom}
@@ -930,7 +1000,7 @@ function openWater(initial){
  waterTest={...panel,prior}
 }
 $('water').onclick=$('test').onclick=()=>openWater()
-window.FlowLab={outage:options=>outage(scene,options),levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
+window.FlowLab={injectDye,clearDye:()=>dyeCommand({clear:true}),outage:options=>outage(scene,options),levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
 setDisplay('lines')
 if($('embedded'))setScene(JSON.parse($('embedded').textContent),{home:true,warm:true})
 else{

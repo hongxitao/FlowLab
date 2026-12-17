@@ -1,3 +1,4 @@
+import {dyeTransport} from './dye.js'
 import {coupling} from './coupling.js'
 import {liveWaste} from './liveWaste.js'
 import {waves,levels,coupled} from './water.js'
@@ -30,6 +31,7 @@ export function simulation(scene){
  }
  const data=new Float32Array(f.memory.buffer,ptrData,M*3+sy)
  const faces=new Float64Array(f.memory.buffer,f.facePtr(),3*M)
+ const dye=dyeTransport(gridData,faces)
  const particles=link&&s.water.particles?liveWaste(s,gridData,faces):null
  let {planes,zones}=meters(s,g,wet,cells,center)
  let time=0,steps=0,peak=0
@@ -46,6 +48,7 @@ export function simulation(scene){
    f.remask();fresh=true
    meta.volume=gridData.volume;meta.version=boundary.version
    ;({planes,zones}=meters(s,g,wet,cells,center))
+   dye.remask()
    particles?.clip()
  }
  if(free&&s.domain.shape==='custom')warnings.push('运动边界只作用于计算域顶部的液面')
@@ -71,6 +74,7 @@ export function simulation(scene){
    }
    peak=f.step(dt,ax,az,alpha,omega,a.radius,fresh?Math.min(500,Math.max(100,4*nx)):free?18:12)
    if(!Number.isFinite(peak)||peak>5000||dt<1e-10)throw Error('超出稳定计算范围，请减小流量或运动强度')
+   dye.advance(dt)
    particles?.move(dt)
    steps++;time+=dt;fresh=false
    if(boundary&&time>=boundary.next-1e-8)sync()
@@ -125,7 +129,7 @@ export function simulation(scene){
    return {time,steps,...(state?{coupling:state}:{}),extrema,hydraulic,media,minCms:min,sections,regions,volumeL:gridData.volume,grid:[nx,ny,nz],fluidCells:cells.length,maxCms:max,meanCms:sum/(cells.length||1),slowPct:100*slow/(cells.length||1),divRms:div,levelSpanMm:10*(hi-lo),ports:actual,probes:probeValues,warnings:[...warnings,...(hi+g.level>g.h?['预测液面超过容器顶部，未模拟溢流']:[])]}
  }
  function track(config=s.tracking,replay=false){return transport(config,gridData,planes,faces,time,replay)}
- return {link,particles,get time(){return time},next,meta,data,result,track}
+ return {link,particles,dye,get time(){return time},next,meta,data,result,track}
 }
 export function csv(g,wet,data){
  const rows=['x_cm,y_cm,z_cm,vx_cm_s,vy_cm_s,vz_cm_s,speed_cm_s']

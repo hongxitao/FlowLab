@@ -1,3 +1,4 @@
+import {dyeVolume} from './dyeView.js'
 import {cutCells,drawPlane} from './planes.js'
 import {waves} from './water.js'
 import * as T from 'three'
@@ -336,6 +337,10 @@ export class View{
    canvas.addEventListener('pointerup',e=>{
      if(this.levelMode||this.moved||!down||Math.hypot(e.offsetX-down[0],e.offsetY-down[1])>4||e.button!==0)return
      const ray=new T.Raycaster();ray.setFromCamera({x:e.offsetX/el.clientWidth*2-1,y:1-e.offsetY/el.clientHeight*2},cam)
+     if(this.dropDye){
+       this.dropDye(ray.ray)
+       return
+     }
      if(this.pickSlice&&this.section&&!this.section.avg){
        const p=ray.ray.intersectPlane(this.section.frame.plane,V())
        if(p)this.pickSlice(p.toArray())
@@ -443,6 +448,14 @@ export class View{
    }
    this.draw()
  }
+ setDye(g,pixels){
+   if(!pixels){
+     this.dye?.dispose();this.dye=null
+     return
+   }
+   this.dye??=dyeVolume(this.scene,g)
+   this.dye.update(pixels)
+ }
  frame(meta,data,r,force=false){
    if(!meta||!data)return
    this.data=data;this.meta=meta;this.report=r
@@ -515,6 +528,7 @@ export class View{
  }
  draw(){
    if(this.deferDraw||!this.s||!this.root)return
+   this.dye?.orient(this.cam,!this.levelMode&&!this.whole)
    this.renderer.render(this.scene,this.cam)
    const placed=this.levelLayer?.labelsAtCamera()
    if(this.levelMode)return

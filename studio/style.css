@@ -299,3 +299,26 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
  #stage.cutting #legend{top:auto;bottom:88px;right:50%;transform:translateX(50%);width:148px;padding:4px 9px;font-size:11px}
  #display{gap:3px}
 }
+
+/* Dye tool stays on the main camera and timeline. */
+.playback #dye{width:auto;padding:0 7px;gap:4px;font-size:13px}
+#dye[aria-expanded=true],#dyePanel [aria-pressed=true]{color:#027660;background:var(--mint);font-weight:600}
+#dye.hasDye:after,#dyePanel [data-dye]:before{content:"";width:9px;height:9px;background:#30c539;border-radius:50%}
+#dyePanel [data-dye=red]:before{background:#ef3545}
+#dyePanel [data-dye=red][aria-pressed=true]{background:#ffeded;color:#bf293b}
+#dye.hasDye:after{background:linear-gradient(135deg,#30c539 50%,#ef3545 50%);width:7px;height:7px}
+#dyePanel{position:absolute;top:69px;left:50%;transform:translateX(-50%);z-index:2;width:min(318px,96%);padding:6px 10px 9px;flex-direction:column;align-items:stretch;font-size:12px}
+.dyeRow{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#dyePanel button{width:auto;padding:0 6px;gap:4px;height:28px;font-size:12px}
+#dyePanel #exitDye{padding:0 2px}
+#dyeDepth{min-width:45px;flex:1}
+#dyePercent{width:36px;text-align:right}
+#dyeSize{padding:3px;border:1px solid var(--hair);border-radius:6px}
+#dyeStats{text-align:center;color:#466472;font-variant-numeric:tabular-nums}
+.dosing #viewport canvas{cursor:crosshair}
+.dosing .anchor{pointer-events:none;opacity:.25}
+.dosing #viewBar,.dosing #machine,.testing #dye,.section #dye{display:none}
+.dosing #toast{top:auto;bottom:84px}
+@media(max-width:380px){.playback #dye span{display:none}}
+@media(max-width:640px){.playback #dye{padding:0 5px}#display span{display:none}.dosing #legend{visibility:hidden}}
+@media(max-height:540px){#dyePanel{top:62px;left:8px;transform:none;max-width:290px}}

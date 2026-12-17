@@ -41,9 +41,20 @@
   <div class="planeRow"><small id="planeHint"></small><button id="pinPlane">设为默认</button></div>
  </div>
 </div>
+<div id="dyePanel" hidden class="float">
+ <div class="dyeRow">
+  <b>染色示踪</b>
+  <button data-dye="green" aria-pressed="true">绿色</button><button data-dye="red" aria-pressed="false">红色</button>
+  <button id="clearDye" title="保留水流，清除全部颜色">清除</button>
+  <button id="exitDye" aria-label="退出滴管" title="退出滴管，保留颜色 (Esc)"></button>
+ </div>
+ <div class="dyeRow"><label for="dyeDepth">近</label><input type="range" min="0" max="100" value="50" id="dyeDepth" aria-label="沿视线投放深度"><span>远</span><output id="dyePercent">50%</output>
+ <select id="dyeSize" aria-label="投放范围"><option value="1.5">小滴</option><option value="3" selected>中滴</option><option value="5">大滴</option></select></div>
+ <div id="dyeStats">点水中投放，拖动旋转 · 回水按清水处理</div>
+</div>
 <div id="legend"><div id="scaleTitle">流速 <small>cm/s</small></div><div class="color"></div><div id="tick"></div></div>
 <div class="bottom overlay"><div class="float playback">
-<button class="green" id="play"></button><button id="restart" title="从静水重算"></button><input id="wlRange" type="range" min="0" step="any" aria-label="水位时间轴" hidden><button id="timer" title="定时计算"></button><label><select id="speed" aria-label="模拟速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select></label><i></i><button id="display"></button></div></div>
+<button class="green" id="play"></button><button id="restart" title="从静水重算"></button><input id="wlRange" type="range" min="0" step="any" aria-label="水位时间轴" hidden><button id="timer" title="定时计算"></button><label><select id="speed" aria-label="模拟速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select></label><i></i><button id="display"></button><button id="dye" title="染色示踪 · 点击水体投放" aria-expanded="false" aria-controls="dyePanel"></button></div></div>
 <button id="mobileLeft" class="float mobile" title="场景对象"></button><button id="mobileRight" class="float mobile" title="属性"></button>
 <div id="toast" hidden></div>
 </section>

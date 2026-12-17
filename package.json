@@ -6,7 +6,7 @@
     "test": "node studio/verify.mjs && node studio/verify-diagnostics.mjs && node studio/verify-filter.mjs && node studio/verify-water.mjs && node studio/verify-planes.mjs && node studio/verify-coupling.mjs && node studio/verify-outage.mjs && node studio/verify-dye.mjs",
     "build": "asc studio/fluid.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o studio/fluid.wasm && node studio/build.mjs",
     "build:worker": "npm run build && npm test && node studio/worker-assets.mjs",
-    "deploy:check": "wrangler deploy --dry-run",
+    "deploy:check": "npm run build:worker && wrangler deploy --dry-run",
     "start": "node serve.mjs",
     "browser": "node studio/check.cjs && node studio/check-modeling.cjs && node studio/check-diagnostics.cjs && node studio/check-filter.cjs && node studio/check-water.cjs && node studio/check-planes.cjs && node studio/check-coupling.cjs && node studio/check-dye.cjs",
     "classic": "asc src/solver.ts -O3 --uncheckedBehavior always --noAssert --runtime stub -o dist/solver.wasm && node build.mjs"

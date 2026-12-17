@@ -205,12 +205,12 @@ FlowLab.report().dye
 | Production branch | `main`，开启自动部署 |
 | Preview builds | 建议关闭 |
 | Root directory | 仓库根目录，保留默认值 |
-| Build command | 留空，Wrangler 会执行构建和测试 |
+| Build command | `npm run build:worker` |
 | Deploy command | `npx wrangler deploy` |
 
 保存后从最新的 `main` 提交运行首次构建。后续推送会自动触发。无需把 Cloudflare 令牌写到 GitHub。构建日志在 Worker 的 **Builds** 中查看。
 
-Wrangler 调用 `npm run build:worker`，从源码重建网页和求解器，运行 `npm test`，再将验证过的公开包和版本标识写到 `dist/worker/`。任一步失败会阻止本次发布。整个 `dist/` 还包含本地工具和场景，只发布 `dist/worker/`。
+Cloudflare 的构建步骤调用 `npm run build:worker`，从源码重建网页和求解器，运行 `npm test`，再将验证过的公开包和版本标识写到 `dist/worker/`。任一步失败会阻止本次发布。整个 `dist/` 还包含本地工具和场景，只发布 `dist/worker/`。
 
 - **本地预演**　在仓库根目录执行 `npm ci` 和 `npm run deploy:check`，不需要 Cloudflare 登录，也不会上传。
 - **核对版本**　访问站点的 `/version.json`，比较 `commit` 与 GitHub 最新的生产提交。缺少构建提交信息时显示 `local`。确认首页、`/ai/` 和 `/llms.txt` 都可访问。

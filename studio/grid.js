@@ -153,10 +153,12 @@ export function grid(s,dynamic=false){
  }
  let maxSpeed=0
  const actual=[]
- for(const {o,active,dir,r,wid,depth,reg} of ports){
+ for(const port of ports){
+   const {o,active,dir,r,wid,depth,reg}=port
    const out=o.type==='outlet',Q=o.flow*(out&&!separate?reg.in/reg.out:1)*(ref||o.type==='pump'||!s.hydraulics?1:hydraulic.flowLh/hydraulic.ratedLh)
    const sum=active.reduce((a,b)=>a+b[1],0),speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(r,wid)):wid))
    maxSpeed=Math.max(maxSpeed,Math.abs(speed))
+   if(o.type==='inlet')port.inflow=Q/3.6/vol/sum
    const prior=actual.find(a=>a.id===o.id)
    if(prior)prior.flow+=Q
    else actual.push({id:o.id,type:o.type,flow:Q,direction:dir,...(o.spray?{holes:o.spray.holes,subgrid:r<wid}:{}),...(o.skimmer!=null?{surfacePct:o.skimmer}:{})})

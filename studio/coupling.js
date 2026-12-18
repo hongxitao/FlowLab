@@ -113,6 +113,7 @@ export function coupling(s,grid){
      if(!Q||!active.length)continue
      const out=o.type==='outlet',speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(wid,r)):wid))
      max=Math.max(max,Math.abs(speed))
+     p.inflow=o.type==='inlet'&&Q>0?Q/3.6/vol/sum:0
      grid.ports.push(Q<0?{...p,o:{...o,type:out?'inlet':'outlet'}}:p)
      for(const [i,wt] of active){
        if(o.type!=='pump')source(i,(out?-1:1)*Q/3.6*wt/sum)

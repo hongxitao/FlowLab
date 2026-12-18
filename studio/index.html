@@ -50,7 +50,12 @@
  </div>
  <div class="dyeRow"><label for="dyeDepth">近</label><input type="range" min="0" max="100" value="50" id="dyeDepth" aria-label="沿视线投放深度"><span>远</span><output id="dyePercent">50%</output>
  <select id="dyeSize" aria-label="投放范围"><option value="1.5">小滴</option><option value="3" selected>中滴</option><option value="5">大滴</option></select></div>
- <div id="dyeStats">点水中投放，拖动旋转 · 回水按清水处理</div>
+ <div class="dyeRow" id="returnRow">
+  <select id="dyePort" aria-label="回水喷口"></select>
+  <select id="dyeTime" aria-label="喷口投放时长"><option value="0.5">0.5 秒</option><option value="1">1 秒</option><option value="2" selected>2 秒</option><option value="5">5 秒</option></select>
+  <button id="doseReturns" title="按回水流量连续投放，使用模拟时间">从喷口投放</button>
+ </div>
+ <div id="dyeStats">点水中投放，或让示踪剂随回水喷出</div>
 </div>
 <div id="legend"><div id="scaleTitle">流速 <small>cm/s</small></div><div class="color"></div><div id="tick"></div></div>
 <div class="bottom overlay"><div class="float playback">

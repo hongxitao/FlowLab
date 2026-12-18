@@ -32,6 +32,7 @@ onmessage=({data:m})=>{
    try{
      const {clear,position,color,radius}=m.dye
      if(clear)sim.dye.clear()
+     else if(m.dye.returns)sim.dye.doseReturns(color,m.dye.seconds,m.dye.portId)
      else sim.dye.inject(position,color,radius)
      send()
    }catch(e){postMessage({dyeError:e.message})}

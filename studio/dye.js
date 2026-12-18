@@ -2,20 +2,32 @@
 // All mass bookkeeping is in concentration × cells (uniform cell volume).
 import {cellAt,center} from './grid.js'
 
-export function dyeTransport({g,wet,cells,src},faces){
+export function dyeTransport(grid,faces){
+ const {g,wet,cells,src}=grid
  const {M,sx,sy,step}=g,offset=[1,sy,sx],inv=step.map(h=>1/h)
  const fields=new Map()
  let scratch=null
  function clear(){fields.clear();scratch=null}
+ function channel(color){
+   if(!['green','red'].includes(color))throw Error('示踪颜色应为 green 或 red')
+   if(!fields.has(color))fields.set(color,{c:new Float64Array(M),added:0,removed:0,dry:0,drops:0,pulses:0,left:0})
+   scratch??=new Float64Array(M)
+   return fields.get(color)
+ }
+ function doseReturns(color='green',seconds=2,portId=null){
+   if(!Number.isFinite(seconds)||seconds<=0||seconds>60)throw Error('喷口投放时间需大于 0 且不超过 60 秒')
+   if(!grid.ports.some(p=>p.inflow>0&&(portId===null||p.o.id===portId)))throw Error('当前没有匹配的回水喷口在出水')
+   const field=channel(color)
+   if(field.left>0)throw Error('该颜色正在随回水投放')
+   field.left=seconds;field.portId=portId;field.pulses++
+ }
  function inject(position,color='green',radius=2*Math.max(...step)){
    if(!['green','red'].includes(color))throw Error('示踪颜色应为 green 或 red')
    if(!Array.isArray(position)||position.length!==3||!position.every(Number.isFinite))throw Error('请指定投放位置 [x,y,z]，单位 cm')
    if(!Number.isFinite(radius)||radius<=0||radius>Math.max(g.l,g.level,g.w))throw Error('投放半径超出范围')
    const seed=cellAt(g,position)
    if(!wet[seed])throw Error('请在水中投放，避开实体和空气')
-   if(!fields.has(color))fields.set(color,{c:new Float64Array(M),added:0,removed:0,dry:0,drops:0})
-   const field=fields.get(color)
-   scratch??=new Float64Array(M)
+   const field=channel(color)
    // Flood only through wet faces inside the dose. A nearby sealed chamber
    // must not get dye merely because it falls within the radius.
    const queue=[seed],seen=new Uint8Array(M)
@@ -60,7 +72,7 @@ export function dyeTransport({g,wet,cells,src},faces){
          const loss=-h*src[i]*c[i]
          field.removed+=loss;out[i]-=loss
        }
-       // One equal and opposite flux per shared face. Fresh inflow adds no dye.
+       // One equal and opposite flux per shared face.
        for(let a=0;a<3;a++){
          const u=faces[i+a*M],s=offset[a],l=i-s
          if(!u||!wet[l])continue
@@ -72,6 +84,20 @@ export function dyeTransport({g,wet,cells,src},faces){
          const flux=courant*(c[up]+.5*(1-Math.abs(courant))*slope)
          out[l]-=flux;out[i]+=flux
        }
+     }
+     // Add one unit of tracer per unit of fresh return water. Re-read
+     // the port footprints after each coupled grid or pump update. Using
+     // net src here would also dye free-surface storage corrections.
+     if(field.left>0){
+       const span=Math.min(h,field.left)
+       for(const p of grid.ports){
+         if(!(p.inflow>0)||(field.portId!==null&&field.portId!==p.o.id))continue
+         for(const [i,weight] of p.active){
+           const dose=span*p.inflow*weight
+           out[i]+=dose;field.added+=dose
+         }
+       }
+       field.left=field.left-h<1e-10?0:field.left-h
      }
      field.c=out;scratch=c
    }
@@ -87,7 +113,8 @@ export function dyeTransport({g,wet,cells,src},faces){
        const i=cells[k];mass+=c[i]
        pixels[2*i+channel]=Math.min(255,Math.round(255*Math.sqrt(c[i])))
      }
-     stats[color]={drops,remaining:mass/added,removed:removed/added,dry:dry/added}
+     const total=added||1
+     stats[color]={drops,pulses:field.pulses,secondsLeft:field.left,added,remaining:mass/total,removed:removed/total,dry:dry/total}
    }
    return {pixels,stats}
  }
@@ -96,5 +123,5 @@ export function dyeTransport({g,wet,cells,src},faces){
    if(!wet[i])return null
    return {green:fields.get('green')?.c[i]??0,red:fields.get('red')?.c[i]??0}
  }
- return {inject,advance,clear,remask,snapshot,sample}
+ return {inject,doseReturns,advance,clear,remask,snapshot,sample}
 }

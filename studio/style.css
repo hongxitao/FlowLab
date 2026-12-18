@@ -313,7 +313,10 @@ dialog{border:none;color:inherit;border-radius:16px;padding:0;width:min(540px,94
 #dyePanel #exitDye{padding:0 2px}
 #dyeDepth{min-width:45px;flex:1}
 #dyePercent{width:36px;text-align:right}
-#dyeSize{padding:3px;border:1px solid var(--hair);border-radius:6px}
+#dyePort{flex:1;min-width:0;text-overflow:ellipsis}
+#dyePanel #doseReturns{color:#027660;background:var(--mint);font-weight:600}
+#dyePanel #doseReturns:disabled{opacity:.55}
+#dyeSize,#dyePort,#dyeTime{font-size:12px;padding:3px;border:1px solid var(--hair);border-radius:6px}
 #dyeStats{text-align:center;color:#466472;font-variant-numeric:tabular-nums}
 .dosing #viewport canvas{cursor:crosshair}
 .dosing .anchor{pointer-events:none;opacity:.25}

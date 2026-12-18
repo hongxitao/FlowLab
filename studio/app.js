@@ -57,9 +57,25 @@ function dyeStats(stats){
  const parts=[]
  for(const key of ['green','red']){
    const a=stats?.[key]
-   if(a)parts.push((key==='green'?'绿':'红')+a.drops+' 滴 · 剩余 '+(100*a.remaining).toFixed(1)+'%')
+   if(!a)continue
+   const name=key==='green'?'绿':'红'
+   if(a.secondsLeft>0)parts.push(name+' · 待喷 '+a.secondsLeft.toFixed(1)+' s')
+   else parts.push(name+(a.drops?a.drops+' 滴':'')+(a.pulses?' 喷'+a.pulses+'次':'')+' · 剩余 '+(100*a.remaining).toFixed(1)+'%')
  }
- $('dyeStats').textContent=parts.join('　')||'点水中投放，拖动旋转 · 回水按清水处理'
+ $('dyeStats').textContent=parts.join('　')||'点水中投放，或让示踪剂随回水喷出'
+ $('doseReturns').disabled=!!stats?.[dyeColor]?.secondsLeft
+}
+function doseReturns(color='green',seconds=2,portId=null){
+ if(!['red','green'].includes(color))throw Error('示踪颜色应为 green 或 red')
+ if(!Number.isFinite(seconds)||seconds<=0||seconds>60)throw Error('喷口投放时间需大于 0 且不超过 60 秒')
+ if(!report?.ports.some(p=>p.type==='inlet'&&p.flow>0&&(portId===null||p.id===portId)))throw Error('当前没有匹配的回水喷口在出水')
+ dyeCommand({returns:true,color,seconds,portId})
+}
+$('doseReturns').onclick=()=>{
+ try{
+   doseReturns(dyeColor,+$('dyeTime').value,$('dyePort').value||null)
+   if(!run)toast('已就绪，点播放开始从喷口投放')
+ }catch(e){toast(e.message)}
 }
 function dyeCommand(dye){
  if(!worker||!report||errorMsg||waterTest||busy)throw Error('请在主工作台水流就绪后使用滴管')
@@ -90,6 +106,11 @@ $('dye').onclick=()=>{
  setDisplay('off')
  $('stage').classList.add('dosing');$('dyePanel').hidden=false
  $('dye').setAttribute('aria-expanded','true')
+ const ports=report.ports.filter(p=>p.type==='inlet')
+ const select=$('dyePort'),prev=select.value
+ select.replaceChildren(new Option('全部回水口',''),...ports.map(p=>new Option(scene.objects.find(o=>o.id===p.id)?.name||p.id,p.id)))
+ if(ports.some(p=>p.id===prev))select.value=prev
+ $('returnRow').hidden=!ports.length
  dyeStats(report.dye)
  view.dropDye=ray=>{
    if(!meta)return toast('正在计算水流')
@@ -104,7 +125,7 @@ $('exitDye').onclick=()=>exitDye()
 $('clearDye').onclick=()=>{try{dyeCommand({clear:true})}catch(e){toast(e.message)}}
 $('dyeDepth').oninput=()=>{$('dyePercent').textContent=$('dyeDepth').value+'%'}
 for(const btn of document.querySelectorAll('[data-dye]'))btn.onclick=()=>{
- dyeColor=btn.dataset.dye
+ dyeColor=btn.dataset.dye;dyeStats(report?.dye)
  for(const b of document.querySelectorAll('[data-dye]'))b.setAttribute('aria-pressed',String(btn===b))
 }
 let locate=null,manual=null,beforePick='lines'
@@ -910,7 +931,7 @@ async function sync(force=false){
    importProject(m.scene,true)
  }catch(e){if(force)$('err').textContent=e.message}
 }
-$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>染色示踪</h4><p>点底部滴管，选绿色或红色，点击水里投放。滑块沿视线从近到远选深度，俯视时从水面向下。拖动旋转，Esc 退出滴管。清除只洗去颜色，从静水重算会清空示踪。剩余百分比按各色累计投放量计算。回水使用清水，示踪剂离开计算域后不回流。仅供比较流向和混合趋势。</p><h4>矢量场和切片</h4><p>底部显示菜单中选择「矢量场」。全水深平均显示每个水柱的水平平均方向，橙色表示慢水占比高。切到 XZ 可按离底高度看单层。转动模型后点「按视角切」可建立自由切面，点「正对」沿法线观察。箭头表示面内方向，极弱流缩短。流速底色包括垂直于切面的分量。设为默认后，可随项目保存。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。勾选「同步求解三维流场」可同时看流向和水位，勾选「随流场追踪鱼便」会按每一步的流速移动颗粒。跳转先看水位，播放时从头补算。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。联算时以分仓水量、泵曲线和管损更新水位及水口流量，三维局部压力不反推水路。小幅自由面单独使用，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
+$('help').onclick=()=>dialog('使用帮助','<h4>从 Agent 或模板开始</h4><p>点击顶部项目名切换模板，或导入项目 JSON。进入「流速测量」可追踪极值、点击切片选点、添加断面和区域。手动取样时可换切片方向并拖动滑块，按 Esc 退出。点「模板与外部 Agent」可填表新建，或复制说明交给外部 AI。保存项目写到当前浏览器，跨设备请导出 JSON。</p><h4>编辑与查看</h4><p>左键旋转，右键平移，滚轮缩放。点击物体后用 Q 选择、W 移动、E 旋转、R 缩放。Ctrl D 复制，Delete 删除。尺寸以厘米计，Y 轴朝上。眼睛只控制显示，禁用计算请修改对象属性。</p><h4>染色示踪</h4><p>点底部滴管，选绿色或红色，点击水里投放。滑块沿视线从近到远选深度，俯视时从水面向下。拖动旋转，Esc 退出滴管。清除只洗去颜色，从静水重算会清空示踪。剩余百分比按各色累计投放量计算。也可选择全部回水口或单个喷口，选时长后点「从喷口投放」。按模拟时间和各口实际流量投放，暂停时点播放开始。清除会取消待喷颜色。示踪剂离开计算域后不回流。仅供比较流向和混合趋势。</p><h4>矢量场和切片</h4><p>底部显示菜单中选择「矢量场」。全水深平均显示每个水柱的水平平均方向，橙色表示慢水占比高。切到 XZ 可按离底高度看单层。转动模型后点「按视角切」可建立自由切面，点「正对」沿法线观察。箭头表示面内方向，极弱流缩短。流速底色包括垂直于切面的分量。设为默认后，可随项目保存。</p><h4>水位与断电</h4><p>点顶部「测试」，在左侧设置参数，点击「模拟停电与来电」。勾选「同步求解三维流场」可同时看流向和水位，勾选「随流场追踪鱼便」会按每一步的流速移动颗粒。跳转先看水位，播放时从头补算。保留参数请先展开「三维水面与保存」，点「应用到项目」。</p><h4>边界条件</h4><p>进水向缸内注水，出水从缸内吸水。默认每个连通水域进出水配对。单独进排水可在「水位」选择独立模式，按给定流量估算储水变化。造流泵只增加动量。水草和管件外壳为参考。自定义水域可用多个封闭模型取并集。按对象顺序先添加实体再切除开孔。</p><h4>求解范围</h4><p>自动体素化、三维不可压压力投影，水口用分布式源汇和方向驱动。联算时以分仓水量、泵曲线和管损更新水位及水口流量，三维局部压力不反推水路。小幅自由面单独使用，不含气泡、真实湍流或大幅液面变化。低速区是低于 1 cm/s 的体积占比。点击计时器对比相同时间，并加密网格复核。</p><p><a href="classic.html" target="_blank">早期水面实验</a>　<a href="no3.html" target="_blank">NO₃ 离线混合结果</a></p><details><summary>使用许可 · 仅限非商业用途</summary><p>欢迎学习和改造。商业用途请先另获授权。分发时请保留许可条款或链接及必要声明。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHTML(FLOWLAB_LICENSE)+'</pre></details>','')
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&view.dropDye&&!document.querySelector('dialog[open]')){exitDye();return}
  if(e.key==='Escape'&&waterTest&&!document.querySelector('dialog[open]')){closeWater();return}
@@ -1000,7 +1021,7 @@ function openWater(initial){
  waterTest={...panel,prior}
 }
 $('water').onclick=$('test').onclick=()=>openWater()
-window.FlowLab={injectDye,clearDye:()=>dyeCommand({clear:true}),outage:options=>outage(scene,options),levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
+window.FlowLab={injectDye,doseReturns,clearDye:()=>dyeCommand({clear:true}),outage:options=>outage(scene,options),levels:w=>levels(scene,w),track:trackNow,schema:()=>clone({...apiDoc,projectSchema}),diagnose:a=>inspectProject(a??scene,scene).report,getScene:()=>clone(scene),apply:applyJson,template,run:timed,report:()=>clone(report),field:()=>data?csv(meta.g,meta.wet,data):null,pause:()=>{if(waterTest)waterTest.pause();else if(run)toggle()},sample:atPoint,setDisplay}
 setDisplay('lines')
 if($('embedded'))setScene(JSON.parse($('embedded').textContent),{home:true,warm:true})
 else{

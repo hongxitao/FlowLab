@@ -65,3 +65,58 @@ for(let k=0;k<sim.meta.wet.length;k++)if(sim.meta.wet[k]){
  assert.ok(v.green>=0&&v.red>=0)
 }
 console.log('Dye transport: conservation, wet masks, occlusion, independent colors, direction and one-way coupling OK')
+
+// Keep individual return footprints distinct from storage and suction.
+// Two inlets carry the same color concentration, at a 1:3 flow ratio.
+const pair=edit(null,{template:'pond4',settings:{resolution:32}})
+const first=pair.objects.find(o=>o.type==='inlet')
+first.flow=150
+pair.objects.push({...first,id:'second',position:[4,10,17],flow:450})
+const setup=grid(pair),m=setup.g
+const pulse=dyeTransport(setup,new Float64Array(m.M*3))
+assert.throws(()=>pulse.doseReturns('red',1,'suction'))
+assert.throws(()=>pulse.doseReturns('green',0))
+assert.throws(()=>pulse.doseReturns('blue'))
+assert.equal(pulse.snapshot(),null)
+pulse.doseReturns('green',.25)
+pulse.doseReturns('red',.125,'jet')
+assert.throws(()=>pulse.doseReturns('red',.5))
+assert.equal(pulse.snapshot().stats.red.remaining,0)
+pulse.advance(.1)
+close(pulse.snapshot().stats.green.secondsLeft,.15)
+pulse.advance(.3)
+const amount=q=>q/3.6/m.step.reduce((a,b)=>a*b)
+const st=pulse.snapshot().stats
+close(st.green.added,amount(600*.25))
+close(st.red.added,amount(150*.125))
+close(st.green.remaining,1);close(st.red.remaining,1)
+for(const port of setup.ports.filter(p=>p.o.type==='inlet')){
+ const sum=color=>port.active.reduce((s,[idx])=>s+pulse.sample(center(m,idx))[color],0)
+ close(sum('green'),amount(port.o.flow*.25))
+ close(sum('red'),port.o.id==='jet'?amount(150*.125):0)
+}
+pulse.doseReturns('green')
+pulse.clear();pulse.advance(1)
+assert.equal(pulse.snapshot(),null)
+sim.dye.doseReturns('green',.05)
+for(let n=0;n<12;n++){sim.next();control.next()}
+assert.deepEqual(sim.data,control.data)
+const a=sim.dye.snapshot().stats.green
+assert.equal(a.secondsLeft,0);close(a.remaining+a.removed,1)
+console.log('Return dosing: duration, split, selection, cancellation, mass and unchanged velocities OK')
+
+// A spray bar must dose all holes and a reversed return must stop dosing.
+const spray=edit(null,{template:'mytank',settings:{resolution:36}})
+const spraySetup=grid(spray)
+const bar=spraySetup.ports.find(p=>p.o.spray)
+const barDye=dyeTransport(spraySetup,new Float64Array(3*spraySetup.g.M))
+barDye.doseReturns('green',.1,bar.o.id);barDye.advance(.1)
+const holes=spraySetup.ports.filter(p=>p.o.id===bar.o.id)
+assert.equal(holes.length,bar.o.spray.holes)
+for(const p of holes)assert.ok(p.active.some(([i])=>barDye.sample(center(spraySetup.g,i)).green>0))
+close(barDye.snapshot().stats.green.added,holes.reduce((q,p)=>q+p.o.flow,0)/3.6*.1/spraySetup.g.step.reduce((a,b)=>a*b))
+const linked=edit(null,{template:'backpack',settings:{resolution:18}})
+const dynamic=simulation(linked)
+while(dynamic.time<20-1e-8)dynamic.next(20-dynamic.time)
+assert.throws(()=>dynamic.dye.doseReturns('green',1,'in'))
+console.log('Spray coverage and backflow exclusion OK')

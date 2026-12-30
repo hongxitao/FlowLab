@@ -8,7 +8,7 @@ export function pressure({cells,faces},pitch=1){
  const alloc=()=>new Float64Array(n)
  const lo=new Int32Array(m),hi=new Int32Array(m),weight=new Float64Array(m)
  const groups=new Map(),diag=alloc(),invVolume=alloc()
- cells.forEach(({h},i)=>invVolume[i]=1/(pitch*h)**3)
+ cells.forEach(({h,volume},i)=>invVolume[i]=1/(volume??(pitch*h)**3))
  faces.forEach(({i,j,k,weight:w},f)=>{
    lo[f]=i;hi[f]=j;weight[f]=w*pitch
    const a=cells[i].h,b=cells[j].h
@@ -20,6 +20,8 @@ export function pressure({cells,faces},pitch=1){
    // Positive diagonal of the ungrouped Laplacian for preconditioning.
    diag[i]+=weight[f];diag[j]+=weight[f]
  })
+ // Isolated sealed cells have no pressure unknown or net source.
+ for(let i=0;i<n;i++)if(!diag[i])diag[i]=1
  const blocks=Int32Array.from([...groups.values()].flat())
  for(const g of groups.values())if(g.length!==4)throw Error('Incomplete transition')
  const work=new Float64Array(m),p=alloc(),r=alloc(),d=alloc(),ad=alloc()
@@ -72,7 +74,9 @@ export function pressure({cells,faces},pitch=1){
    for(let f=0;f<m;f++)q[f]+=work[f]
    const after=residual()
    if(!(after<=tol*1.01))throw Error('Pressure solve did not converge: '+after)
-   return {before,after,iterations}
+   let sum=0
+   for(let i=0;i<n;i++)sum+=(r[i]*invVolume[i])**2
+   return {before,after,iterations,rms:Math.sqrt(sum/n)}
  }
  return {lo,hi,weight,invVolume,gradient,project,correction:work}
 }

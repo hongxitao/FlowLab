@@ -1,0 +1,54 @@
+{
+  "name": "鸭嘴射流 · 局部加密",
+  "version": 1,
+  "domain": {
+    "shape": "box",
+    "size": [
+      16,
+      9,
+      8
+    ],
+    "level": 8
+  },
+  "settings": {
+    "resolution": 32
+  },
+  "objects": [
+    {
+      "type": "inlet",
+      "id": "feed",
+      "position": [
+        4,
+        4,
+        4
+      ],
+      "flow": 120,
+      "diameter": 1.1,
+      "name": "鸭嘴喷口",
+      "nozzle": {
+        "kind": "duckbill",
+        "width": 2.4,
+        "height": 0.4,
+        "spread": 25,
+        "refine": 4
+      }
+    },
+    {
+      "type": "outlet",
+      "id": "drain",
+      "position": [
+        15,
+        4,
+        4
+      ],
+      "flow": 120,
+      "diameter": 1.6,
+      "name": "过滤吸口"
+    }
+  ],
+  "ui": {
+    "title": "鸭嘴射流 · 单喷口",
+    "hint": "选中鸭嘴喷口可调整加密倍率。切到 XZ 俯视切片，点击右上角网格按钮查看细格。",
+    "portSeeds": 90
+  }
+}

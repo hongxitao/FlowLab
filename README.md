@@ -8,9 +8,11 @@
 
 点「单文件试玩」，在 GitHub 文件页点右上角 **Download raw file** 下载 `index.html`，用新版 Chrome 或 Edge 打开。点左上角项目名切换草缸或背滤缸。喜欢这个项目，欢迎点个 **Star**。
 
-**[鸭嘴射流实验](https://flowlab.1724533019.workers.dev/jet/)**　·　[离线版](dist/jet.html)　·　[计算条件与局限](study/refinement/README.md)
+**[在主工作台试用局部加密](https://flowlab.1724533019.workers.dev/?project=duckbill)**　·　[下载鸭嘴示例 JSON](studio/examples/duckbill.json)　·　[参数与限制](PROJECTS.md#局部网格加密)
 
-在独立小水槽里观察 24 × 4 mm 鸭嘴的射流如何穿过 1、2、4 mm 网格。普通工作台仍用均匀网格。
+左上角点项目名，选「鸭嘴射流 · 局部加密」。选中喷口，在「属性 → 水流参数」中调整开口、扩散角和加密倍率。想看网格分布，可选 XZ 俯视切片，在右上角切换网格。默认老项目沿用均匀网格。
+
+[独立小水槽实验](https://flowlab.1724533019.workers.dev/jet/) 保留固定 24 × 4 mm 开口和全断面排水，适合[对照网格交界](study/refinement/README.md)。
 
 <details>
 <summary>预告里的流线和数字从哪儿来？</summary>

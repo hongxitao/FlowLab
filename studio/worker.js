@@ -51,7 +51,7 @@ onmessage=({data:m})=>{
    if(m.scene){
      sim=simulation(m.scene)
      version=sim.meta.version;postMessage({meta:sim.meta})
-     if(m.warm&&!sim.link)for(let i=0;i<18;i++)sim.next()
+     if(m.warm&&!sim.link)for(let i=0;i<(sim.meta.g.refinement?3:18);i++)sim.next()
      send()
    }
    if(m.step)sim.next()

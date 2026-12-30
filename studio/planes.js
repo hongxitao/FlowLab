@@ -1,3 +1,4 @@
+import {indexAt as leafIndex,subCenter} from './refine.js'
 // A single plane in tank coordinates drives the mesh, vectors and ray picking.
 import * as T from 'three'
 import {cellAt} from './grid.js'
@@ -30,7 +31,7 @@ export function cutCells({g,wet},options){
  const avg=options.axis==='average'
  const {nx,ny,nz,sx,sy,step:[dx,dy,dz]}=g
  const radius=(Math.abs(n.x)*dx+Math.abs(n.y)*dy+Math.abs(n.z)*dz)/2
- const cells=[],positions=[]
+ const cells=[],positions=[],lines=[]
  const corners=Array.from({length:8},(_,i)=>V(((i&1) ? .5 : -.5)*dx,((i&2) ? .5 : -.5)*dy,((i&4) ? .5 : -.5)*dz))
  const center=V(),dist=corners.map(p=>n.dot(p))
  for(let z=1;z<=nz;z++)for(let x=1;x<=nx;x++){
@@ -47,26 +48,32 @@ export function cutCells({g,wet},options){
    for(let y=1;y<=ny;y++){
      const index=col+y*sy
      if(!wet[index])continue
-     center.set(X,(y-.5)*dy,Z)
-     const d=plane.distanceToPoint(center)
-     if(Math.abs(d)>=radius)continue
-     const pts=[]
-     for(const [a,b] of edges){
-       const A=d+dist[a],B=d+dist[b]
-       if((A<0)===(B<0))continue
-       pts.push(corners[a].clone().lerp(corners[b],A/(A-B)))
+     const base=[X,(y-.5)*dy,Z],d=g.refinement?.factor[index]||1
+     if(Math.abs(plane.distanceToPoint(center.fromArray(base)))>=radius)continue
+     for(let j=0;j<d**3;j++){
+       if(d>1)center.fromArray(subCenter(g,index,base,j))
+       const distance=plane.distanceToPoint(center)*d
+       if(Math.abs(distance)>=radius)continue
+       const pts=[]
+       for(const [a,b] of edges){
+         const A=distance+dist[a],B=distance+dist[b]
+         if((A<0)===(B<0))continue
+         pts.push(corners[a].clone().lerp(corners[b],A/(A-B)).divideScalar(d))
+       }
+       if(pts.length<3)continue
+       const c=V()
+       for(const p of pts)c.add(p)
+       c.divideScalar(pts.length)
+       const angle=p=>Math.atan2(v.dot(p)-v.dot(c),u.dot(p)-u.dot(c))
+       pts.sort((a,b)=>angle(a)-angle(b))
+       for(let t=2;t<pts.length;t++)for(const p of [pts[0],pts[t-1],pts[t]])positions.push(p.x+center.x,p.y+center.y,p.z+center.z)
+       if(g.refinement)for(let t=0;t<pts.length;t++)for(const p of [pts[t],pts[(t+1)%pts.length]])
+         lines.push(p.x+center.x,p.y+center.y,p.z+center.z)
+       cells.push({index:d===1?index:g.refinement.offset[index]+j,end:positions.length})
      }
-     if(pts.length<3)continue
-     const c=V()
-     for(const p of pts)c.add(p)
-     c.divideScalar(pts.length)
-     const angle=p=>Math.atan2(v.dot(p)-v.dot(c),u.dot(p)-u.dot(c))
-     pts.sort((a,b)=>angle(a)-angle(b))
-     for(let j=2;j<pts.length;j++)for(const p of [pts[0],pts[j-1],pts[j]])positions.push(p.x+X,p.y+center.y,p.z+Z)
-     cells.push({index,end:positions.length})
    }
  }
- return {frame,cells,positions:new Float32Array(positions),avg}
+ return {frame,cells,lines:new Float32Array(lines),positions:new Float32Array(positions),avg}
 }
 export function columnField(layout,g,data){
  // Average the signed horizontal components separately from |velocity|.
@@ -112,6 +119,12 @@ export function drawPlane(group,layout,meta,data,cap,lut,options,vectors){
    }
    surface(group,positions,colors,0xffffff,slow ? .95 : .86,6)
  }
+ if(options.mesh&&layout.lines?.length){
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.BufferAttribute(layout.lines,3))
+   const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0x123748,transparent:true,opacity:.16,depthTest:false,depthWrite:false}))
+   lines.renderOrder=6.5;group.add(lines)
+ }
  if(!vectors)return 0
  const step=Math.max(width,height)/density,arrows=[],outline=[]
  const nx=Math.max(1,Math.floor(width/step)),ny=Math.max(1,Math.floor(height/step))
@@ -125,7 +138,7 @@ export function drawPlane(group,layout,meta,data,cap,lut,options,vectors){
    const index=indexAt(p)
    if(!valid(index))continue
    if(avg)velocity.set(columns[4*index],0,columns[4*index+1])
-   else velocity.fromArray(data,3*index)
+   else velocity.fromArray(data,3*leafIndex(g,index,p.toArray()))
    dir.copy(velocity).addScaledVector(n,-velocity.dot(n))
    const speed=dir.length()
    if(speed<1e-5)continue

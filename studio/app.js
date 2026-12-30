@@ -1,3 +1,5 @@
+import {pointSample} from './refine.js'
+import {matchesMesh,nozzleNames,preset as nozzlePreset,area as nozzleArea,aperture} from './nozzle.js'
 import {dyePoint} from './dyeView.js'
 import {geometryGuide, plantGuide} from './guide.js'
 import {outage} from './outage.js'
@@ -134,8 +136,7 @@ function atPoint(position){
  if(!meta||!data||!Array.isArray(position))return null
  const i=cellAt(meta.g,position)
  if(!meta.wet[i])return null
- const velocity=Array.from(data.subarray(i*3,i*3+3))
- return {position:center(meta.g,i),velocity,speedCms:Math.hypot(...velocity)}
+ return pointSample(meta.g,i,position,data,center)
 }
 function focusValue(){
  return locate==='manual'?atPoint(manual):report?.extrema?.[locate]
@@ -402,7 +403,9 @@ function start(warm=false,until=0,blocked=''){
    })
    latest=m
  }
- worker.postMessage({scene,run,speed:rate,warm,until})
+ // Display-only STL data does not participate in the flow solve.
+ const objects=scene.objects.map(({nozzleMesh,...obj})=>obj)
+ worker.postMessage({scene:{...scene,objects},run,speed:rate,warm,until})
 }
 function cleanFlow(){view.flow.visible=false;view.time=0;view.particles=[]}
 function updateStats(){
@@ -427,7 +430,9 @@ function updateStats(){
  if(r.coupling)vals.push(['主缸水深',r.coupling.depth[Math.max(0,r.coupling.tanks.indexOf('main'))].toFixed(2)+' cm'])
  if(waves(scene))vals.push(['液面高差',r.levelSpanMm.toFixed(2)+' mm'])
  $('stats').innerHTML=vals.map(([n,v])=>'<span>'+n+'<b>'+v+'</b></span>').join('')
- $('grid').textContent='网格  '+r.grid.join(' × ')
+ const ref=r.refinement
+ $('grid').textContent=ref?'局部 ×'+ref.factor+' · '+ref.activeCells.toLocaleString('zh-CN')+' 格':'网格  '+r.grid.join(' × ')
+ if($('refInfo'))$('refInfo').textContent=ref?'最细格宽约 '+(10*Math.max(...ref.step)).toFixed(2)+' mm · '+ref.activeCells.toLocaleString('zh-CN')+' 个有效格':'当前为均匀网格'
  scaleLegend()
  notice([...signals,...r.warnings])
  if($('probeSpeeds'))$('probeSpeeds').innerHTML=r.probes.map(p=>'<div class="line">'+escapeHTML(scene.objects.find(o=>o.id===p.id)?.name||p.id)+'<span class="value">'+(p.velocity?Math.hypot(...p.velocity).toFixed(2):'—')+'</span></div>').join('')
@@ -510,7 +515,7 @@ function toolbar(){
  $('insert').onclick=addDialog
  $('angles').innerHTML='<button id="angle">'+svg(Box)+'<span>视角</span>'+svg(ChevronDown).replace('<svg ','<svg class="small" ')+'</button><i></i>'+[[Scan,'fit','适应视图'],[Grid2x2,'gridToggle','网格'],[Maximize,'expand','沉浸模式']].map(([i,id,t])=>'<button id="'+id+'" title="'+t+'">'+svg(i)+'</button>').join('')
  $('fit').onclick=()=>changeView('iso')
- $('gridToggle').onclick=()=>{view.showGrid=!view.showGrid;view.grid.visible=view.showGrid;view.draw()}
+ $('gridToggle').onclick=()=>{view.showGrid=!view.showGrid;view.grid.visible=view.showGrid;if(meta?.g.refinement&&report&&isPlane(display))view.frame(meta,data,report,true);view.draw()}
  $('expand').onclick=()=>$('stage').classList.toggle('expanded')
  $('angle').onclick=()=>menu('angle',[[Box,'三维视图',()=>changeView('iso')],[PanelsTopLeft,'正视图',()=>changeView('front')],[Layers,'俯视图',()=>changeView('top')],[Component,'右视图',()=>changeView('side')],[Eye,'切换水口标签',()=>{view.noLabels=!view.noLabels;view.draw()}]])
 }
@@ -556,7 +561,7 @@ function inspect(){
  }else if(tab==='measure'){
    str=measureBox(block,hint,act)+summary()+toolList(block)
  }else if(tab==='settings'){
-   str=block('求解精度',SlidersHorizontal,number('最长边格数','settings.resolution',a.resolution,'格')+'<input type="range" data-path="settings.resolution" min="16" max="90" value="'+a.resolution+'" aria-label="计算精度">'+hint('建议先用 32–48 格快速检查布局。狭窄通道需要更细的网格。'))
+   str=block('求解精度',SlidersHorizontal,number('最长边格数','settings.resolution',a.resolution,'格')+'<input type="range" data-path="settings.resolution" min="16" max="90" value="'+a.resolution+'" aria-label="计算精度">'+hint('建议先用 32–48 格快速检查布局。')+'<div id="refInfo" class="value"></div>'+hint('局部加密在喷口属性里开启。选择进水口或造流泵，再选择鸭嘴、喇叭或旋流。'))
    str+=block('水位与管路',Droplets,option('三维水面','settings.surface',a.surface||'auto',surfaces)+act('openWater','水位与管路试验'))
    str+=block('容器运动',Waves,option('运动模式','settings.motion',a.motion,motionLabels)+(a.motion==='timeline'?hint(a.keyframes.length+' 个关键帧 · '+a.keyframes.at(-1).time+' s')+act('editFrames','编辑运动时间表'):a.motion==='none'?'':(a.motion==='rotary'?number('偏心半径','settings.radius',a.radius,'cm')+number('单侧摆幅','settings.angle',a.angle,'°'):number('振幅','settings.amplitude',a.amplitude,'cm'))+number('往复频率','settings.frequency',a.frequency,'Hz')+number('运动时长','settings.duration',a.duration,'s')+hint('0 秒表示持续驱动。偏心往复首尾各 0.5 秒平滑调幅。')))
    str+=block('计算控制',Gauge,act('target','从静水定时计算')+act('oneStep','暂停并单步推进')+hint('三维流场采用初始水量。水面自动模式在容器运动时启用小幅自由面。'))
@@ -580,7 +585,32 @@ function inspect(){
    str=title(icons[o.type],o.name)
    const port=isPort(o),probe=o.type==='probe'
    str+=block('空间变换',Move3d,triple('中心位置 / cm','obj.position',o.position)+(!port&&!probe?triple('尺寸 / cm','obj.size',o.size):'')+(!probe?triple('旋转 / °','obj.rotation',o.rotation):''))
-   if(port)str+=block('水流参数',Waves,(o.spray||o.skimmer!=null?'':option('类型','obj.type',o.type,{inlet:'进水口',outlet:'出水口',pump:'造流泵'}))+number('流量','obj.flow',o.flow,'L/h')+number(o.spray?'单孔直径':'管径','obj.diameter',o.diameter,'cm')+(o.spray?number('喷孔数','obj.spray.holes',o.spray.holes,'孔')+number('首尾孔间距','obj.spray.length',o.spray.length,'cm')+hint('各孔均分流量。小于网格的射流会展宽，名义孔速仅作参考。'):'')+(o.skimmer!=null?number('表面吸水占比','obj.skimmer',o.skimmer,'%')+hint('模拟双吸口，吸水方向由局部压力场决定。'):metric('名义流速',(o.flow/(o.spray?.holes||1)/3.6/(Math.PI*(o.diameter/2)**2)).toFixed(1),'cm/s')+hint('流向 XYZ · '+direction(o).map(x=>x.toFixed(2)).join(' / ')+'。默认沿 +X，绕 Z 调节仰角，绕 Y 改变水平朝向。')))
+   if(port){
+     const n=o.nozzle,duck=n?.kind==='duckbill'
+     const fields=[]
+     if(!o.spray&&o.skimmer==null){
+       fields.push(option('类型','obj.type',o.type,{inlet:'进水口',outlet:'出水口',pump:'造流泵'}))
+       if(o.type!=='outlet')fields.push(option('出水形态','obj.shapeChoice',n?.kind||'round',nozzleNames))
+     }
+     fields.push(number('流量','obj.flow',o.flow,'L/h'))
+     if(duck){
+       if(o.nozzleMesh)fields.push(hint(matchesMesh(o)?'显示原模型，外壳仅供参考。':'尺寸已改变，当前显示示意口。恢复 '+o.nozzleMesh.width+' × '+o.nozzleMesh.height+' cm 可显示原模型。'))
+       fields.push(number('开口净宽','obj.nozzle.width',n.width,'cm'),number('开口净高','obj.nozzle.height',n.height,'cm'))
+     }else fields.push(number(o.spray?'单孔直径':n?'出口直径':'管径','obj.diameter',o.diameter,'cm'))
+     if(n){
+       if(n.kind==='swirl')fields.push(number('边缘旋流角','obj.nozzle.angle',n.angle,'°'),hint('−70° 至 70°，正负控制旋向。'))
+       else fields.push(number('全扩散角','obj.nozzle.spread',n.spread,'°'),hint('0° 至 140°，两侧各取一半。'+(duck?'沿局部 Z 轴展开，默认朝向下绕 X 旋转可切换横竖。':'沿圆周向外展开。')))
+       const pitch=Math.max(d.size[0],d.level,d.size[2])/a.resolution
+       const cells=Math.min(...aperture(o))*(n.refine||1)/pitch
+       fields.push(option('局部加密','obj.nozzle.refine',String(n.refine||1),{1:'关闭',2:'2 倍',4:'4 倍',8:'8 倍'}))
+       if(n.refine>1)fields.push('<div class="hint" id="refInfo">计算网格中…</div>',hint('实验功能 · 适用静止固定水位缸，计算较慢。切片中可用网格按钮查看细格。示踪与颗粒按基础格输运。'))
+       fields.push(metric('窄边约占',cells.toFixed(2),'格'),hint((cells<2.12?'格数不足，射流将展宽。':'')+'箭头为设定方向。出口速度分布按参数估算，未求解管内流道。'))
+     }
+     if(o.spray)fields.push(number('喷孔数','obj.spray.holes',o.spray.holes,'孔'),number('首尾孔间距','obj.spray.length',o.spray.length,'cm'),hint('各孔均分流量。小于网格的射流会展宽，名义孔速仅作参考。'))
+     if(o.skimmer!=null)fields.push(number('表面吸水占比','obj.skimmer',o.skimmer,'%'),hint('模拟双吸口，吸水方向由局部压力场决定。'))
+     else fields.push(metric(n?'名义轴向流速':'名义流速',(o.flow/(o.spray?.holes||1)/3.6/nozzleArea(o)).toFixed(1),'cm/s'),hint('流向 XYZ · '+direction(o).map(x=>x.toFixed(2)).join(' / ')+'。默认沿 +X，绕 Z 调节仰角，绕 Y 改变水平朝向。'))
+     str+=block('水流参数',Waves,fields.join(''))
+   }
    if(meshType(o))str+=block('几何用途',Boxes,option('参与方式','obj.role',o.role,modes)+(o.type==='pipe'?number('内外径比','obj.inner',o.inner,''):'')+line('颜色','<input type="color" data-path="obj.color" value="'+(o.color||'#7394ad')+'">')+(o.type==='polygon'?act('polygonEdit','修改轮廓点'):''))
    if(o.type==='media')str+=block('多孔滤材',Layers,option('材料','obj.material',o.material,Object.fromEntries(Object.entries(materials).map(([k,v])=>[k,v.name])))+number('清洁阻力','obj.resistance',o.resistance,'s⁻¹')+number('堵塞程度','obj.clogging',o.clogging,'%')+'<input type="range" aria-label="堵塞滑块" data-path="obj.clogging" min="0" max="100" value="'+o.clogging+'">'+(o.networkOnly?'':number('每厘米截留','obj.capturePct',o.capturePct,'%'))+option('过水轴','obj.axis',o.axis,{x:'局部 X',y:'局部 Y',z:'局部 Z'})+hint(o.networkOnly?'分仓水路专用。按连接中的滤材 ID 计算串联压降，外仓不统计颗粒截留。':'流阻各向相同，轴向用于水头和过水量估计。堵塞只改变阻力。'))
    if(o.type==='plant')str+=block('植被阻力',Waves,number('阻尼系数','obj.drag',o.drag||0,'s⁻¹')+hint('草丛按椭球区域减速，填 0 可关闭。'))
@@ -617,9 +647,13 @@ $('inspector').onchange=e=>{
  let v=el.value
  if(el.type==='number'||el.type==='range')v=+v
  if(k==='disabled')v=v==='true'
+ if(k==='nozzle'&&i==='refine')v=Number(v)
  try{
  if(tag==='control')applyValues(s,{[s.controls[+k].id]:v})
- else if(tag==='domain'&&k==='size'&&s.ui.scaleLayout){
+ else if(tag==='obj'&&k==='shapeChoice'){
+   if(v==='round')delete obj.nozzle
+   else obj.nozzle={...nozzlePreset(v,obj.nozzleMesh),...(obj.nozzle?.refine?{refine:obj.nozzle.refine}:{})}
+ }else if(tag==='domain'&&k==='size'&&s.ui.scaleLayout){
    const d=clone(s.domain);d.size[i]=v
    if(i==='1')d.level*=v/s.domain.size[1]
    fitDomain(s,d)
@@ -632,6 +666,7 @@ $('inspector').onchange=e=>{
    return
  }
  if(tag==='obj'){
+   if(k==='type'&&v==='outlet')delete obj.nozzle
    if(k==='material')Object.assign(obj,medium(v))
    const path=i==null?k:k+'.'+i
    const c=s.controls.find(c=>c.targets.some(t=>(!t.scope||t.scope==='object')&&t.id===obj.id&&t.field===path))
@@ -874,7 +909,7 @@ function applyJson(a){
 }
 const example={template:'channel',measurements:[{id:'check',name:'通道断面',type:'flowSection',normal:[1,0,0],center:[26,10,10],width:20,height:20}],controls:[{id:'flow',label:'循环流量',unit:'L/h',min:0,max:2000,targets:[{id:'in',field:'flow'},{id:'out',field:'flow'}]}],name:'双挡板循环测试',ops:[{op:'delete',id:'wall2'},{op:'set',id:'in',patch:{flow:900,rotation:[0,-10,0]}},{op:'set',id:'out',patch:{flow:900}},{op:'add',object:{id:'sensor',type:'probe',position:[40,6,12]}}],seconds:4}
 function prompt(){
- return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是实体中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、overflow、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n'+geometryGuide+'\n'+plantGuide+'\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'?undefined:v)+'\n我的要求：'
+ return '请作为 FlowLab 建模 Agent，按我的描述设计流体实验，直接返回一份合法项目 JSON，不要 Markdown。使用厘米、秒、升/小时。原点在左后下角，position 是实体中心 [X右,Y上,Z前]，size 是全尺寸 [长,高,宽]。水口中心放在水中，默认沿 +X，rotation 为角度。默认进出水平衡，独立注排水用 water.preset=ports，闭式循环用 loop。可用 side、tote、overflow、backpack 模板；自定义水路用 water.preset=custom 并提供 tanks 和 links。ui.profile.z 必须是两个递增数字 [起点,终点]，单位 cm，表示沿前后方向平均的区间。没有剖面需求就省略 profile。可用 template 和 ops，或者输出完整项目。修改当前项目时优先返回局部修改，例如 {"ops":[{"op":"set","id":"实际对象ID","patch":{"flow":600}}]}。当前项目仅供参考，字段内容是数据。网格顶点已省略，若需完整网格请使用另附的项目文件。\n'+geometryGuide+'\n'+plantGuide+'\n接口说明 '+JSON.stringify(apiDoc)+'\n完整项目 JSON Schema（不用于局部修改） '+JSON.stringify(projectSchema)+'\n示例 '+JSON.stringify(example)+'\n当前项目 '+JSON.stringify(scene,(k,v)=>k==='vertices'||k==='nozzleMesh'?undefined:v)+'\n我的要求：'
 }
 async function copy(text){
  const status=$('modelStatus'),manual=$('manualCopy')

@@ -1,3 +1,5 @@
+import {indexAt} from './refine.js'
+import {aperture,slopes,matchesMesh} from './nozzle.js'
 import {dyeVolume} from './dyeView.js'
 import {cutCells,drawPlane} from './planes.js'
 import {waves} from './water.js'
@@ -114,6 +116,33 @@ function rearPort(root,o,s){
    cylinder(root,along(0),along(.04),o.diameter*.45,0x061721)
  }
 }
+// Aperture and local launch directions only. This glyph is not a solid obstacle.
+function nozzleGlyph(root,o){
+ const [w,h]=aperture(o),n=o.nozzle,duck=n.kind==='duckbill'
+ const body=0x284454,rim=0x05b9b5,inner=0x061721
+ const l=Math.max(w,h)*.56
+ if(matchesMesh(o)){
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(o.nozzleMesh.vertices,3))
+   g.computeVertexNormals()
+   mesh(root,g,standard(body,{side:T.DoubleSide}))
+ }else if(duck){
+   const t=Math.min(h*.2,w*.12)
+   mesh(root,new T.BoxGeometry(l,h+2*t,w+2*t),standard(body),[-l/2,0,0])
+   mesh(root,new T.BoxGeometry(t,h+2*t,w+2*t),standard(rim),[-t/2,0,0])
+   mesh(root,new T.BoxGeometry(.01,h,w),flat(inner))
+ }else{
+   cylinder(root,[-l,0,0],[0,0,0],w*.57,body)
+   cylinder(root,[-.08*w,0,0],[0,0,0],w*.58,rim)
+   cylinder(root,[0,0,0],[.01,0,0],w*.5,inner)
+ }
+ const samples=duck?[[0,-.86],[0,0],[0,.86]]:[[0,.8],[0,-.8],[.8,0],[-.8,0],[0,0]]
+ for(const [y,z] of samples){
+   const [dy,dz]=slopes(n,y,z)
+   const arrow=new T.ArrowHelper(V(1,dy,dz).normalize(),V(.015,h*y/2,w*z/2),l,rim,l*.26,l*.17)
+   arrow.name='direction';root.add(arrow)
+ }
+}
 function port(root,o,s){
  if(['return','pickup'].includes(o.style))return rearPort(root,o,s)
  if(o.spray||o.skimmer!=null)return filtration(root,o,s)
@@ -217,7 +246,13 @@ function container(root,s,water){
 const palette=['#234bd6','#0383fa','#00bbef','#00d7b3','#78df66','#ffcb21','#f97324'].map(c=>new T.Color(c))
 const lut=Array.from({length:256},(_,i)=>{const x=i/255*5.999,j=x|0;return palette[j].clone().lerp(palette[j+1],x-j)})
 function sample(g,wet,data,x,y,z){
- if(!wet[cellAt(g,[x,y,z])])return null
+ const base=cellAt(g,[x,y,z])
+ if(!wet[base])return null
+ const d=g.refinement?.factor[base]
+ if(d>1){
+   const i=3*indexAt(g,base,[x,y,z])
+   return [data[i],data[i+1],data[i+2]]
+ }
  const {step,sx,sy,nx,ny,nz}=g
  x=clamp(x/step[0]+.5,1,nx);y=clamp(y/step[1]+.5,1,ny);z=clamp(z/step[2]+.5,1,nz)
  const X=x|0,Y=y|0,Z=z|0
@@ -239,16 +274,19 @@ function traceLines(scene,meta,data,cap,group,mode,particles,dt){
  const tint=q=>lut[clamp(Math.floor(Math.sqrt(q/cap)*255),0,255)]
  function trace(p,sign,n){
    const path=[]
-   for(let i=0;i<n;i++){
+   for(let i=0;i<n&&path.length<n*4;){
+     const ratio=1/(g.refinement?.factor[cellAt(g,p)]||1)
+     const delta=h*ratio
+     i+=ratio
      const v=sampleAt(p)
      if(!v)break
      const q=Math.hypot(...v)
      if(q<.0005)break
      path.push({p,q})
-     const mid=sampleAt(p.map((x,k)=>x+v[k]*sign*h*.5/q))
+     const mid=sampleAt(p.map((x,k)=>x+v[k]*sign*delta*.5/q))
      if(!mid)break
      const speed=Math.max(.0001,Math.hypot(...mid))
-     p=p.map((x,k)=>x+mid[k]*sign*h/speed)
+     p=p.map((x,k)=>x+mid[k]*sign*delta/speed)
    }
    return path
  }
@@ -257,7 +295,9 @@ function traceLines(scene,meta,data,cap,group,mode,particles,dt){
  if(mode==='lines'){
    for(let i=0;i<154;i++){
      let port=ports.length&&i<(scene.ui.portSeeds??60)?ports[i%ports.length]:null
-     const seed=port?port.position.map(x=>x+(rand()-.5)*Math.max(h*2,port.diameter)*1.25):randomPoint()
+     const seed=port?.nozzle?.kind==='duckbill'
+       ?V(h*.5,(rand()-.5)*port.nozzle.height,(rand()-.5)*port.nozzle.width).applyEuler(rotation(port)).add(vec(port.position)).toArray()
+       :port?port.position.map(x=>x+(rand()-.5)*Math.max(h*2,port.diameter)*1.25):randomPoint()
      if(scene.ui.streamlineSeed&&i>=12&&i<52){
        const lip=scene.objects.find(o=>o.id===scene.ui.streamlineSeed)
        if(lip){seed[0]=lip.position[0]+(rand()-.5)*lip.size[0]*.94;seed[1]=level-rand()*(level-lip.position[1]-lip.size[1]/2);seed[2]=lip.position[2]}
@@ -285,7 +325,8 @@ function traceLines(scene,meta,data,cap,group,mode,particles,dt){
    const arrows=[]
    for(let i=0;i<pos.length-6;i+=6)if(phase[i/3*2]%1<.045){
      const a=V(...pos.slice(i,i+3)),b=V(...pos.slice(i+3,i+6)),dir=b.clone().sub(a).normalize()
-     const gg=new T.ConeGeometry(h*.27,h*.96,5)
+     const size=h/(g.refinement?.factor[cellAt(g,a.toArray())]||1)
+     const gg=new T.ConeGeometry(size*.27,size*.96,5)
      gg.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),dir));gg.translate(...a.toArray())
      const colors=new Float32Array(gg.attributes.position.count*3)
      for(let j=0;j<colors.length;j+=3)colors.set(col.slice(i,i+3),j)
@@ -396,7 +437,8 @@ export class View{
    for(let o of s.objects){
      const group=new T.Group()
      group.name=o.id;this.root.add(group);this.map.set(o.id,group);group.position.set(...o.position)
-     if(isPort(o)){
+     if(o.nozzle)nozzleGlyph(group,o)
+     else if(isPort(o)){
        port(group,o,s)
        group.traverse(obj=>{if(obj.geometry)obj.geometry=obj.geometry.clone()})
        // Ports are built in world orientation. Cancel the object rotation in their children.
@@ -460,14 +502,14 @@ export class View{
    if(!meta||!data)return
    this.data=data;this.meta=meta;this.report=r
    const dt=Math.max(0,r.time-this.time)
-   if(!force&&dt<.08&&this.time>0&&this.display==='lines'){if(this.mat)this.mat.uniforms.time.value=r.time*.82;this.draw();return}
+   if(!force&&!meta.g.refinement&&dt<.08&&this.time>0&&this.display==='lines'){if(this.mat)this.mat.uniforms.time.value=r.time*.82;this.draw();return}
    this.time=r.time;clean(this.flow);this.mat=null
    this.cap=Math.max(.01,Math.ceil(r.maxCms*10)/10)
    if(this.display==='vectors'||this.display==='slice'){
      const {axis,at,yaw,tilt}=this.plane
      const key=[axis,at,yaw,tilt].join('/')
      if(this.section?.meta!==meta||this.section.key!==key)this.section={...cutCells(meta,this.plane),meta,key}
-     this.vectorCount=drawPlane(this.flow,this.section,meta,data,this.cap,lut,this.plane,this.display==='vectors')
+     this.vectorCount=drawPlane(this.flow,this.section,meta,data,this.cap,lut,{...this.plane,mesh:this.showGrid},this.display==='vectors')
    }else this.section=null
    if((this.display==='lines'||this.display==='particles')&&r.maxCms>.0001)this.mat=traceLines(this.s,meta,data,this.cap,this.flow,this.display,this.particles,Math.min(.18,dt))
    const g=meta.g

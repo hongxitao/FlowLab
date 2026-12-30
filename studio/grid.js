@@ -1,3 +1,4 @@
+import {profile,drive} from './nozzle.js'
 import {reference} from './water.js'
 import {operatingPoint,resistance} from './filtration.js'
 import {Matrix4,Quaternion} from 'three'
@@ -99,6 +100,9 @@ export function grid(s,dynamic=false){
  }
  if(!ref&&s.hydraulics&&regions.filter(r=>r.count>1).length>1)throw Error('泵曲线只支持单一连通循环水域')
  if(!ref&&s.hydraulics&&!hydraulic.flowLh)warnings.push('泵扬程不足，循环停止')
+ const requested=objects.some(o=>!o.disabled&&o.flow&&o.nozzle?.refine>1)
+ const refining=requested&&!s.water&&s.settings.motion==='none'&&s.settings.surface!=='wave'
+ if(requested&&!refining)warnings.push('局部加密未启用 · 水路、运动或波动液面使用均匀网格')
  const ports=[],src=new Float64Array(M),jets=new Float64Array(M*4)
  const stepMax=Math.max(...step)
  for(const o of s.objects.filter(o=>o.type==='plant'&&o.drag&&!o.disabled)){
@@ -111,7 +115,9 @@ export function grid(s,dynamic=false){
    }
  }
  for(const o of objects.filter(o=>isPort(o)&&!o.disabled&&o.flow).flatMap(o=>outlets(o,level))){
-   const dir=direction(o),r=o.diameter/2,wid=Math.max(r,stepMax*1.06),depth=Math.max(r*.82,stepMax*1.25)
+   const dir=direction(o),r=o.diameter/2,wid=Math.max(r,stepMax*1.06)
+   const nozzle=o.nozzle&&profile(o,dir,stepMax)
+   const depth=nozzle?.depth??Math.max(r*.82,stepMax*1.25)
    let nearest=1e20,group=-1
    const list=[]
    const [X,Y,Z]=o.position
@@ -120,19 +126,25 @@ export function grid(s,dynamic=false){
      const u=(i%sx-.5)*step[0]-X,v=((i/sy|0)-.5)*step[1]-Y,w=((i%sy/sx|0)-.5)*step[2]-Z
      const d=u*u+v*v+w*w,t=u*dir[0]+v*dir[1]+w*dir[2]
      if(d<nearest){nearest=d;group=component[i]-1}
+     if(nozzle){nozzle.sample(list,i,u,v,w,t);continue}
      const weight=Math.max(0,1-(d-t*t)/(1.6*wid*wid))*Math.max(0,1-t*t/(1.45*depth*depth))
      if(weight>0)list.push([i,weight])
    }
    const active=list.filter(([i])=>component[i]===group+1)
    if(!active.length||Math.sqrt(nearest)>Math.max(stepMax*1.3,r))gridError(o.name+' 被阻挡或不在流体区',o)
-   if(o.spray&&o.diameter<stepMax*1.9){
+   if(nozzle){
+     const min=o.nozzle.kind==='duckbill'?Math.min(o.nozzle.width,o.nozzle.height):o.diameter
+     if(min<stepMax*2.12&&!(refining&&o.nozzle.refine>1))warnings.push(o.name+' 开口小于约两格，计算中已展宽，近场速度仅供参考')
+     if(nozzle.extent.some((e,j)=>e>Math.min(o.position[j],[l,level,w][j]-o.position[j])+1e-6))
+       warnings.push(o.name+' 出水截面超出水域，流量分配至有效网格')
+   }else if(o.spray&&o.diameter<stepMax*1.9){
      const message=sprayWarning
      if(!warnings.includes(message))warnings.push(message)
    }else if(o.diameter<stepMax*1.9)warnings.push(o.name+' 管径小于两格，局部射流将被展宽')
    const reg=regions[group]
    if(o.type==='inlet')reg.in+=o.flow
    if(o.type==='outlet')reg.out+=o.flow
-   ports.push({o,active,dir,r,wid,depth,reg})
+   ports.push({o,active,dir,r,wid,depth,reg,jetArea:nozzle?.area})
  }
  if(dynamic)return {g,wet,cells,src,jets,filters,layer,hydraulic,loops:ref.loops,ports,actual:[],warnings,volume:0,maxSpeed:0}
  const separate=!!ref
@@ -153,25 +165,20 @@ export function grid(s,dynamic=false){
  }
  let maxSpeed=0
  const actual=[]
+ const drag=refining?Float64Array.from({length:M},(_,i)=>jets[4*i]):null
  for(const port of ports){
-   const {o,active,dir,r,wid,depth,reg}=port
+   const {o,dir,r,wid,reg}=port
    const out=o.type==='outlet',Q=o.flow*(out&&!separate?reg.in/reg.out:1)*(ref||o.type==='pump'||!s.hydraulics?1:hydraulic.flowLh/hydraulic.ratedLh)
-   const sum=active.reduce((a,b)=>a+b[1],0),speed=Q/3.6/(Math.PI*wid*(o.spray?Math.max(.05,Math.min(r,wid)):wid))
-   maxSpeed=Math.max(maxSpeed,Math.abs(speed))
-   if(o.type==='inlet')port.inflow=Q/3.6/vol/sum
+   port.Q=Q
+   if(o.type==='inlet')port.inflow=Q/3.6/vol/port.active.reduce((sum,t)=>sum+t[1],0)
+   maxSpeed=Math.max(maxSpeed,drive(port,Q,jets,(i,q)=>{src[i]+=q/vol}))
    const prior=actual.find(a=>a.id===o.id)
    if(prior)prior.flow+=Q
    else actual.push({id:o.id,type:o.type,flow:Q,direction:dir,...(o.spray?{holes:o.spray.holes,subgrid:r<wid}:{}),...(o.skimmer!=null?{surfacePct:o.skimmer}:{})})
-   for(const [i,wt] of active){
-     if(o.type!=='pump')src[i]+=(out?-1:1)*Q/3.6/vol*wt/sum
-     const rate=wt*Math.abs(speed)/depth*(o.skimmer!=null?0:out?1.2:3)
-     jets[4*i]+=rate
-     for(let j=0;j<3;j++)jets[4*i+1+j]+=rate*dir[j]*speed
-   }
  }
  if(regions.length>1)warnings.push('检测到 '+regions.length+' 个互不连通的水域')
  if(s.settings.motion!=='none'&&s.settings.motion==='rotary'&&s.settings.radius===0)warnings.push('偏心半径为零，仅自转')
- return {g,wet,cells,src,jets,maxSpeed,filters,layer,hydraulic,loops:ref?.loops||[],ports,actual,warnings,volume:vol*cells.length/1000}
+ return {g,wet,cells,src,jets,maxSpeed,drag,component,filters,layer,hydraulic,loops:ref?.loops||[],ports,actual,warnings,volume:vol*cells.length/1000}
 }
 export function cellAt(g,p){
  let [x,y,z]=p.map((v,i)=>Math.floor(v/g.step[i])+1)

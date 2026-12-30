@@ -8,7 +8,7 @@ export const planeAxes=[[2,1],[0,2],[0,1]]
 export function leaf(s,t){
  const parts=String(t.field).split('.')
  let o=t.scope==='link'?s.water?.links?.find(l=>l.id===t.id):t.scope==='settings'?s.settings:t.scope==='domain'?s.domain:t.scope==='measurement'?s.measurements.find(m=>m.id===t.id):s.objects.find(p=>p.id===t.id)
- check(o&&/^(area|length|friction|lossK|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|spray\.(holes|length|bodyRadius)|(center|position|rotation|size)\.[012]|keyframes\.\d+\.(time|ax|az|omega|alpha))$/.test(t.field),'无效绑定 '+t.id+' / '+t.field)
+ check(o&&/^(area|length|friction|lossK|limitArea|crest|cutoff|cd|sill|flow|diameter|drag|resistance|clogging|capturePct|skimmer|inner|width|height|resolution|level|frequency|angle|amplitude|radius|duration|nozzle\.(width|height|spread|angle)|spray\.(holes|length|bodyRadius)|(center|position|rotation|size)\.[012]|keyframes\.\d+\.(time|ax|az|omega|alpha))$/.test(t.field),'无效绑定 '+t.id+' / '+t.field)
  for(const part of parts.slice(0,-1)){check(o&&Object.hasOwn(o,part),'绑定路径不存在');o=o[part]}
  const key=parts.at(-1)
  check(o&&Object.hasOwn(o,key)&&num(o[key]),'字段须为已有数字 '+t.field)

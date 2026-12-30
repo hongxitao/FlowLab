@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowLab · 鸭嘴射流实验</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f5;color:#153240;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:20px}
+header,.row,form,nav,footer,.legend,.timeline{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccd9dd;padding-bottom:12px;justify-content:space-between}
+.logo{display:flex;gap:10px;align-items:center;font-size:21px;letter-spacing:-.5px}
+.muted,small,footer{color:#536e7b;font-size:13px}
+nav{justify-content:space-between;margin:18px 0}
+h1{font-size:25px;letter-spacing:-.6px;margin:0 0 2px}
+select,button{font:inherit;border:1px solid #c3d4d7;border-radius:7px;background:white;color:inherit;padding:7px 10px;cursor:pointer}
+button{background:#007b70;color:#fff;border-color:transparent;font-weight:600;padding:8px 18px}
+button:hover{background:#00655b}button:disabled{opacity:.55;cursor:wait}
+label{display:flex;align-items:center;gap:6px;font-size:14px}
+input{accent-color:#008b79;cursor:pointer;margin:0}
+article{background:#fff;border:1px solid #d6e0e4;border-radius:14px;overflow:hidden}
+.field{background:#071e31;padding:17px 20px 13px;color:#e8f8fc}
+.field>.row,footer{justify-content:space-between}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:15px 0 4px}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.field small{color:#a7c4d4;font-weight:400}
+canvas{width:100%;display:block}
+.legend{gap:10px;font-size:13px}
+#ramp{width:116px;height:8px;border-radius:3px}
+#status{color:#007568;font-size:14px;background:#dbefeb;padding:4px 10px;border-radius:6px}
+.timeline{padding:14px 20px;border-bottom:1px solid #e0eaed}
+#seek{flex:1;min-width:130px}#play{width:86px;padding:6px}
+#time{font-weight:600}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0}
+.metrics>div{padding:0 18px;border-left:1px solid #e0eaed}
+.metrics>div:first-child{border:0}
+.metrics b{font-size:24px;display:block}em{font:normal 13px system-ui;color:#536e7b}
+footer{align-items:baseline;margin-top:12px;gap:6px}
+details{margin-top:12px;color:#466574;font-size:14px}summary{cursor:pointer}
+@media(max-width:800px){.views{grid-template-columns:1fr;gap:6px}.metrics{grid-template-columns:1fr 1fr;row-gap:12px}.metrics>div:nth-child(3){border:0}.field{padding:14px}main{padding:12px}form,.row{gap:10px}nav{margin:12px 0}.metrics b{font-size:21px}.timeline{gap:10px;padding:10px}h1{font-size:22px}}
+@media(max-width:490px){.logo span,.timeline small{display:none}select,button{padding:6px}form{gap:8px}.metrics>div{padding:0 10px}.field{padding:12px 9px}.legend{gap:6px}#ramp{width:95px}}
+</style></head>
+<body><main>
+<header><div class="logo"><svg width="32" height="32" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#079884"/><path d="M6 15Q10 10 18 14T30 12M6 20Q10 15 18 19T30 17M6 25Q10 20 18 24T30 22" stroke="white" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg><b>FlowLab</b><span class="muted"> /　局部网格加密实验</span></div><span id="status" role="status">准备网格</span></header>
+<nav><div><h1>鸭嘴射流 · 24 × 4 mm</h1><div class="muted">水槽 104 × 64 × 48 mm　/　固定液面　/　左进右出</div></div>
+<form id="controls"><label>流量<select id="flow"><option>60</option><option selected>120</option><option>180</option></select>L/h</label>
+<label>全角<select id="spread"><option value="0">0°</option><option value="25" selected>25°</option><option value="45">45°</option></select></label>
+<button type="submit">重新计算</button></form></nav>
+<article>
+<div class="field">
+<div class="row"><div class="legend">流速　0 <span id="ramp"></span><span id="max"></span> cm/s</div>
+<div class="row"><label><input id="showMesh" type="checkbox" checked>网格</label><label><input id="showArrows" type="checkbox" checked>流向</label></div></div>
+<div class="views">
+<figure><figcaption>俯视 · 射流宽度<small>水平切片 XZ</small></figcaption><canvas id="top" width="1300" height="960" aria-label="俯视射流"></canvas></figure>
+<figure><figcaption>侧视 · 射流厚度<small>垂直切片 XY</small></figcaption><canvas id="side" width="1300" height="960" aria-label="侧视射流"></canvas></figure>
+</div>
+<div class="row"><small>左侧亮线为开口　·　虚线标记下游的网格交界</small><small>格宽　1 mm　→　2 mm　→　4 mm</small></div>
+</div>
+<div class="timeline"><button id="play" disabled>回放</button><span id="time">0.00 s</span><input id="seek" type="range" min="0" max="0" value="0" aria-label="选择模拟帧"><small id="steps">正在初始化</small></div>
+<div class="metrics" id="metrics"></div>
+</article>
+<footer><span id="info"></span><span>独立三维试算　·　仅供观察趋势</span></footer>
+<details><summary>如何读图与理解假设</summary><p>流量和全扩散角是给定条件。切换参数后点「重新计算」。左侧开口处的轴向速度由流量除以面积得到，横向速度从中间到边缘线性增加。水从右侧全断面等量排出。模型没有求解管内流动、泵损或真实湍流。刚开泵时先建立不可压缩流动，再推进射流。</p><p>颜色为中心面相邻一层的三维速度大小，箭头表示面内方向。两张图的物理比例一致。下方各断面显示轴向峰速与净流量。网格线来自计算单元，离开加密区后小尺度细节会被平滑。射流穿过交界的形态仍需全细网格和实测对照。</p></details>
+</main><script>/*app*/</script></body></html>

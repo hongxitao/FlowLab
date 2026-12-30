@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 const port=Number(process.argv[2]||3000)
-const files=new Set(['index.html','rear.html','mytank.html','example.html','classic.html','no3.html','agent-scene.json'])
+const files=new Set(['index.html','jet.html','rear.html','mytank.html','example.html','classic.html','no3.html','agent-scene.json'])
 createServer(async(req,res)=>{
  const path=req.url.split('?')[0].slice(1)||'index.html'
  if(!files.has(path)||!['GET','HEAD'].includes(req.method)){res.writeHead(404);res.end();return}

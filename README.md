@@ -8,6 +8,10 @@
 
 点「单文件试玩」，在 GitHub 文件页点右上角 **Download raw file** 下载 `index.html`，用新版 Chrome 或 Edge 打开。点左上角项目名切换草缸或背滤缸。喜欢这个项目，欢迎点个 **Star**。
 
+**[鸭嘴射流实验](https://flowlab.1724533019.workers.dev/jet/)**　·　[离线版](dist/jet.html)　·　[计算条件与局限](study/refinement/README.md)
+
+在独立小水槽里观察 24 × 4 mm 鸭嘴的射流如何穿过 1、2、4 mm 网格。普通工作台仍用均匀网格。
+
 <details>
 <summary>预告里的流线和数字从哪儿来？</summary>
 
